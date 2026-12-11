@@ -22,18 +22,30 @@ async function capture(page: Page, viewport: string, screen: string) {
   await page.screenshot({ path: join(folder, `${screen}.png`), fullPage: true, animations: "disabled" });
 }
 
-async function auth(page: Page, email: string, submit: string) {
-  await page.getByLabel("E-mail", { exact: true }).fill(email);
-  await page.getByLabel("Senha", { exact: true }).fill(password);
+async function auth(page: Page, email: string, submit: string, touch: boolean) {
+  const emailField = page.getByLabel("E-mail", { exact: true });
+  const passwordField = page.getByLabel("Senha", { exact: true });
+  await emailField.fill(email);
+  await passwordField.fill(password);
+  await expect(emailField).toHaveValue(email);
+  await expect(passwordField).toHaveValue(password);
+
   const registration = submit === "Criar conta";
   const endpoint = registration ? "/api/v1/auth/register" : "/api/v1/auth/login";
-  const [result] = await Promise.all([
-    page.waitForResponse((response) =>
-      new URL(response.url()).pathname === endpoint && response.request().method() === "POST",
-    ),
-    page.getByRole("button", { name: submit, exact: true }).click(),
-  ]);
-  expect(result.status()).toBe(registration ? 201 : 200);
+  const button = page.getByRole("button", { name: submit, exact: true });
+  try {
+    const [result] = await Promise.all([
+      page.waitForResponse((response) =>
+        new URL(response.url()).pathname === endpoint && response.request().method() === "POST",
+      { timeout: 10_000 }),
+      touch ? button.tap() : button.click(),
+    ]);
+    expect(result.status()).toBe(registration ? 201 : 200);
+  } catch (error) {
+    const feedback = await page.getByRole("alert").allTextContents();
+    const focus = await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+    throw new Error(`Authentication form failed (focus: ${focus}; feedback: ${feedback.join(" | ") || "none"})`, { cause: error });
+  }
 }
 
 test("from a public journey to a persistent bilingual workspace", async ({ page }, testInfo) => {
@@ -55,7 +67,7 @@ test("from a public journey to a persistent bilingual workspace", async ({ page 
   await expect(page.getByText("Descoberta de oportunidade", { exact: false })).toBeVisible();
   await capture(page, viewport, "login");
   await page.getByRole("link", { name: "Criar conta", exact: true }).click();
-  await auth(page, email, "Criar conta");
+  await auth(page, email, "Criar conta", viewport.startsWith("mobile"));
 
   await expect(page).toHaveURL(/\/app\/new$/);
   await expect(page.getByRole("radio", { name: "Descoberta de oportunidade" })).toBeChecked();
@@ -83,7 +95,7 @@ test("from a public journey to a persistent bilingual workspace", async ({ page 
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.getByRole("link", { name: "Entrar", exact: true }).click();
-  await auth(page, email, "Entrar");
+  await auth(page, email, "Entrar", viewport.startsWith("mobile"));
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("link", { name: /Retomar último negócio.*Projeto Ipê/ })).toBeVisible();
   await capture(page, viewport, "negocios");

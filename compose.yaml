@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: eifounder
+      POSTGRES_USER: eifounder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "eifounder", "-d", "eifounder"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: eifounder-api:local
+    build: ./backend
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    environment: &api-env
+      DATABASE_URL: postgresql+psycopg://eifounder:${POSTGRES_PASSWORD}@db:5432/eifounder
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SESSION_HOURS: ${SESSION_HOURS:-168}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: eifounder-api:local
+    pull_policy: never
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/api/v1/health', timeout=2)"]
+      interval: 4s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://api:8100
+    environment:
+      BACKEND_URL: http://api:8100
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 4s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:

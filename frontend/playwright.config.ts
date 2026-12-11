@@ -5,6 +5,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 
 export default defineConfig({
   testDir: "./e2e",
+  reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : "list",
   timeout: 60_000,
   retries: 0,
   workers: 2,

@@ -259,8 +259,9 @@ input[type="radio"] { accent-color: var(--green-dark); }
   .mobile-back { display: block; margin-bottom: .75rem; }
 }
 @media (max-width: 360px) {
-  .header-actions { gap: .5rem; }
-  .private-header .language-control svg { display: none; }
+  .header-inner, .header-actions { gap: .5rem; }
+  .site-header .language-control svg { display: none; }
+  .site-header .button-small { padding-inline: .7rem; }
   .brand { font-size: 1.18rem; }
   .brand svg { width: 29px; height: 29px; }
   .hero { padding-inline: 1.04rem; }

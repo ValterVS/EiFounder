@@ -14,6 +14,7 @@ async function checkWidth(page: Page) {
 }
 
 async function capture(page: Page, viewport: string, screen: string) {
+  await page.evaluate(async () => { await document.fonts.ready; });
   await checkWidth(page);
   if (!process.env.PLAYWRIGHT_CAPTURE_DIR) return;
   const folder = join(process.env.PLAYWRIGHT_CAPTURE_DIR, viewport);
@@ -32,6 +33,7 @@ test("from a public journey to a persistent bilingual workspace", async ({ page 
   const email = `demo+${randomUUID()}@example.com`;
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "O que vamos construir hoje?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entrar", exact: true })).toBeInViewport({ ratio: 1 });
   await capture(page, viewport, "landing");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();

@@ -23,16 +23,19 @@ async function capture(page: Page, viewport: string, screen: string) {
 }
 
 async function auth(page: Page, email: string, submit: string, touch: boolean) {
-  const emailField = page.getByLabel("E-mail", { exact: true });
-  const passwordField = page.getByLabel("Senha", { exact: true });
+  const registration = submit === "Criar conta";
+  const endpoint = registration ? "/api/v1/auth/register" : "/api/v1/auth/login";
+  await expect(page).toHaveURL(registration ? /\/register$/ : /\/login$/);
+  const submitButton = page.getByRole("button", { name: submit, exact: true });
+  const form = page.locator("form").filter({ has: submitButton });
+  const emailField = form.getByLabel("E-mail", { exact: true });
+  const passwordField = form.getByLabel("Senha", { exact: true });
   await emailField.fill(email);
   await passwordField.fill(password);
   await expect(emailField).toHaveValue(email);
   await expect(passwordField).toHaveValue(password);
 
-  const registration = submit === "Criar conta";
-  const endpoint = registration ? "/api/v1/auth/register" : "/api/v1/auth/login";
-  const button = page.getByRole("button", { name: submit, exact: true });
+  const button = form.getByRole("button", { name: submit, exact: true });
   try {
     const [result] = await Promise.all([
       page.waitForResponse((response) =>

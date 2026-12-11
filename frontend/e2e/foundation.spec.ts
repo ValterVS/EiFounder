@@ -25,7 +25,15 @@ async function capture(page: Page, viewport: string, screen: string) {
 async function auth(page: Page, email: string, submit: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(password);
-  await page.getByRole("button", { name: submit, exact: true }).click();
+  const registration = submit === "Criar conta";
+  const endpoint = registration ? "/api/v1/auth/register" : "/api/v1/auth/login";
+  const [result] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === endpoint && response.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: submit, exact: true }).click(),
+  ]);
+  expect(result.status()).toBe(registration ? 201 : 200);
 }
 
 test("from a public journey to a persistent bilingual workspace", async ({ page }, testInfo) => {

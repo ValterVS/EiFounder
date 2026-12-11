@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import type { BusinessFields, Locale } from "./contracts";
 
 function setPreference(name: string, value: string, maxAge: number) {
@@ -36,4 +38,13 @@ export function validateBusiness(values: BusinessFields, creation: boolean) {
   if (!length(values.objective) || length(values.objective) > 600) return "validationObjective";
   if (length(values.description) > 2000) return "validationDescription";
   return null;
+}
+
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
+// Keep forms inactive until their submit handlers are attached.
+export function useFormReady() {
+  return useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
 }

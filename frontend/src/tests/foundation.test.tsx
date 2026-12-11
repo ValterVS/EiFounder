@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import BusinessesPage from "@/app/app/page";
@@ -17,6 +18,14 @@ const pt = messages["pt-BR"];
 const en = messages.en;
 
 describe("Foundation screens", () => {
+  it("does not enable credential fields or native submission in the server-rendered form", () => {
+    const html = document.createElement("div");
+    html.innerHTML = renderToString(<AuthForm locale="pt-BR" registration hasJourney />);
+    expect(html.querySelector("form")).toHaveAttribute("method", "post");
+    expect(html.querySelector("input[type=password]")).toBeDisabled();
+    expect(html.querySelector("button")).toBeDisabled();
+  });
+
   it("focuses the missing email and localizes registration validation", async () => {
     const user = userEvent.setup();
     render(<AuthForm locale="pt-BR" registration hasJourney={false} />);

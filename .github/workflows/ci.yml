@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: eifounder
+          POSTGRES_PASSWORD: eifounder_ci
+          POSTGRES_DB: eifounder_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eifounder -d eifounder_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      DATABASE_URL: postgresql+psycopg://eifounder:eifounder_ci@127.0.0.1:5432/eifounder_test
+      EIFOUNDER_TEST_DATABASE_URL: postgresql+psycopg://eifounder:eifounder_ci@127.0.0.1:5432/eifounder_test
+      COOKIE_SECURE: "false"
+      BACKEND_URL: http://127.0.0.1:8100
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.9"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: API checks
+        working-directory: backend
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          uv run --locked alembic upgrade head
+          uv run --locked alembic downgrade base
+          uv run --locked alembic upgrade head
+          uv run --locked alembic check
+          uv run --locked pytest
+      - name: Web checks and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint -- --max-warnings 0
+          npm run test
+          npm run build
+          npm run typecheck
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Integration tests
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_MANAGED_SERVERS: "1"
+          PLAYWRIGHT_CAPTURE_DIR: test-results/captures
+        run: npm run e2e
+      - name: Browser results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-results
+          path: frontend/test-results/
+          if-no-files-found: ignore
+      - name: Git integrity
+        run: |
+          git diff --exit-code
+          git fsck --no-dangling

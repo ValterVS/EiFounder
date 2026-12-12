@@ -148,3 +148,9 @@ Para explorar as áreas com o Playwright, rode `npm run e2e -- builder.spec.ts` 
 Para busca externa, a alternativa mais previsível é separar recuperação de síntese. Uma API de busca com preço contratado por consulta permitiria reservar um número explícito de consultas no mesmo razão. A recuperação precisaria limitar caracteres por documento e registrar URL, data e proveniência. A síntese teria sua própria reserva de tokens e aceitaria somente as referências recuperadas. A seleção e habilitação de fornecedor dependem de cotação, controles de egress e autorização.
 
 Voz por turnos continua como candidata ao MVP. A liberação requer medição de duração no servidor após decodificação, limite de bytes e de turnos, preços e teto de transcrição e síntese, e reserva consolidada antes de enviar áudio. Os testes também precisam verificar consentimento, HTTPS e descarte dos clipes. A voz por turnos e a Realtime permanecem bloqueadas nesta etapa.
+
+## Entregáveis e lançamento
+
+Em **Documentos**, visualize e exporte as versões persistidas em PDF A4 ou DOCX editável. Versões históricas ou desatualizadas exigem confirmação e levam o aviso ao arquivo. Baixe projeções em **Planejamento financeiro**. O CSV usa UTF‑8 com BOM, vírgulas, decimais com ponto e células vazias para valores desconhecidos. As linhas `scenario`, `summary` e `assumption` descrevem os dados de origem e `month` contém as projeções. O ponto de equilíbrio por receita mantém a combinação de receitas e as relações de custo consideradas no mês.
+
+O **Founder Project Package** está disponível em Documentos com seleção de domínios e validação independente. Consulte o [contrato de integração](docs/founder-project-package.md) e o [guia de demonstração, homologação e operação](docs/release.md).

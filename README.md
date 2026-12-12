@@ -121,3 +121,30 @@ Para uma prévia no Codex Cloud, o proprietário pode adicionar somente a porta 
 Após autorização para uma chamada textual real, confirme em uma instância isolada a saída para `api.openai.com`, a presença da credencial no servidor sem imprimir seu valor, o modelo permitido, os preços datados, o orçamento do projeto e os tetos da aplicação. No workspace de um negócio fictício, confira se o indicador de texto usa o provedor real e envie uma pergunta como “Que hipótese é mais importante testar para reduzir a espera?”. A resposta deve distinguir sugestão de fato e suas propostas devem aguardar aprovação. Compare o estado final, os tokens reportados e a reserva no painel de consumo com o painel do projeto OpenAI. Encerre a sessão, desabilite a chamada externa e retire a credencial da instância de teste. A busca real permanece bloqueada.
 
 A Realtime oferece encerramento remoto, mas a perda da conexão de controle ainda exige uma garantia verificável de duração e cobrança. Voz por turnos pode permitir reservas por transcrição, texto e síntese, com clipes curtos e consentimento antes da captura. A avaliação fica registrada para o MVP. Ambos os fluxos de voz permanecem bloqueados nesta entrega.
+
+## Business Builder
+
+No workspace, **Modelo de negócio** e **Identidade e posicionamento** têm seções editáveis e histórico. **Público-alvo** reúne segmentos e personas. Em **Produto e MVP**, organize funcionalidades, requisitos, critérios de aceitação e roadmap. **Estratégia de lançamento** reúne proposta comercial, métricas, etapas e atividades. Uma atividade pode ter dependências, prioridade, ordem e prazo. O servidor rejeita referências de outro negócio e ciclos.
+
+Vincule seções ao conhecimento aprovado, evidências revisadas, segmentos, cenários, concorrentes e experimentos. O texto do planejamento registra a interpretação. O registro de origem e sua versão ficam separados e mudanças relevantes pedem revisão. Personas sustentadas exigem evidência revisada. Itens incluídos no MVP precisam de critérios. O Founder Engine pode discutir as premissas e sugerir alterações pelo fluxo de revisão existente. A edição do plano e das projeções funciona com as integrações desativadas.
+
+**Documentos** compõe versões internas a partir do workspace. É possível editar, consultar versões anteriores e recompor explicitamente. O documento registra as fontes utilizadas e os dados ausentes. Se as fontes mudarem, a versão antiga sinaliza a necessidade de revisão. Os IDs dos segmentos, requisitos, cenários e versões são estáveis para uso futuro. A etapa mantém o documento dentro do aplicativo.
+
+### Regras das projeções
+
+- Escolha BRL, USD, EUR ou GBP antes de salvar o primeiro cenário ou uma métrica monetária. Essa moeda vale para todas as linhas. Valores de outra moeda exigem premissas já expressas na moeda base.
+- Cada cenário tem até 36 meses e 32 linhas. Gravações geram versões imutáveis com premissas tipadas, Decimals serializados como texto e versão do motor. Métricas usam `NUMERIC`. O backend recalcula a projeção a partir daquela versão.
+- O volume cresce mensalmente a partir da quantidade inicial. Para assinaturas, aplique também a permanência após cancelamentos. A cobrança respeita o mês inicial e a periodicidade. Arredonde quantidades projetadas a seis casas e valores monetários por linha a duas casas decimais com `ROUND_HALF_UP`.
+- Receita bruta é preço × unidades faturadas. Receita líquida subtrai deduções parametrizadas. A contribuição subtrai os custos variáveis, e o resultado operacional simplificado subtrai ainda os custos fixos. A margem operacional divide o resultado pela receita líquida quando positiva.
+- Custos percentuais incidem sobre receita bruta. Custos por cliente usam a base ativa da assinatura. Custos por transação usam a relação unidades por transação informada. Tributos são premissas do usuário.
+- Com contribuição positiva, o equilíbrio em receita bruta é custo fixo ÷ (contribuição ÷ receita bruta). O equilíbrio em unidades usa contribuição unitária e arredonda para cima. Com múltiplas linhas de receita, a interface deixa o número único de unidades indisponível.
+- O fluxo inicia com o desembolso de investimentos e despesas iniciais. Cada mês soma o resultado operacional e desconta as despesas extraordinárias previstas. O saldo de caixa acrescenta o caixa inicial informado. O capital necessário combina o maior déficit acumulado com o piso de reserva. O payback é o primeiro mês em que o fluxo acumulado recupera o desembolso inicial.
+- Campo vazio permanece desconhecido. A opção sobre categorias vazias permite declarar a ausência de linhas como zero. As projeções são simplificadas, usam fluxos no próprio mês e não incorporam cálculo contábil, inadimplência, impostos automáticos ou garantias de retorno.
+
+Para explorar as áreas com o Playwright, rode `npm run e2e -- builder.spec.ts` em `frontend/` com a pilha iniciada. O fluxo usa registros de teste e funciona com texto, busca e voz desativados.
+
+### Pendências de integração
+
+Para busca externa, a alternativa mais previsível é separar recuperação de síntese. Uma API de busca com preço contratado por consulta permitiria reservar um número explícito de consultas no mesmo razão. A recuperação precisaria limitar caracteres por documento e registrar URL, data e proveniência. A síntese teria sua própria reserva de tokens e aceitaria somente as referências recuperadas. A seleção e habilitação de fornecedor dependem de cotação, controles de egress e autorização.
+
+Voz por turnos continua como candidata ao MVP. A liberação requer medição de duração no servidor após decodificação, limite de bytes e de turnos, preços e teto de transcrição e síntese, e reserva consolidada antes de enviar áudio. Os testes também precisam verificar consentimento, HTTPS e descarte dos clipes. A voz por turnos e a Realtime permanecem bloqueadas nesta etapa.

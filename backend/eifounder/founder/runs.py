@@ -1,33 +1,26 @@
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..models import Business, User
+from ..research.models import ProposalEvidence
 from ..security import now
+from ..usage import lock_usage, reserve
 from .context import PreparedContext, prepare
 from .contracts import TurnInput
 from .engine import PROMPT_VERSION, Completion, ProviderSelection, text_selection
 from .models import Conversation, Generation, Message, Nature, Proposal, Topic
 
-BUDGET_LOCK = 476321907
 MAX_OUTPUT_BYTES = 48 * 1024
 
 
 def estimate(input_tokens: int, output_tokens: int, input_price: int, output_price: int) -> int:
     return (input_tokens * input_price + output_tokens * output_price + 999_999) // 1_000_000
-
-
-def charged_amount():
-    return func.coalesce(Generation.estimated_microusd, Generation.reserved_microusd)
-
-
-def utc_day(timestamp: datetime) -> datetime:
-    return timestamp.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def recover_expired(db: Session, conversation_id: UUID | None = None) -> None:
@@ -46,51 +39,6 @@ def recover_expired(db: Session, conversation_id: UUID | None = None) -> None:
     )
     if message_ids:
         db.execute(update(Message).where(Message.id.in_(message_ids)).values(status="interrupted"))
-
-
-def reserve(
-    db: Session, business_id: UUID, owner_id: UUID, mode: str, amount: int, timestamp: datetime
-) -> None:
-    today = utc_day(timestamp)
-    running = Generation.status == "running"
-    owner = Generation.owner_id == owner_id
-    business = Generation.business_id == business_id
-    total_active, account_active, business_active = db.execute(
-        select(func.count(), func.count().filter(owner), func.count().filter(business))
-        .select_from(Generation)
-        .where(running)
-    ).one()
-    if (
-        total_active >= settings.founder_global_concurrency
-        or account_active >= settings.founder_account_concurrency
-        or business_active >= settings.founder_business_concurrency
-    ):
-        raise HTTPException(429, detail="generation_busy")
-    recent = select(func.count()).select_from(Generation)
-    count = db.scalar(
-        recent.where(owner, Generation.created_at >= timestamp - timedelta(minutes=1))
-    )
-    if count >= settings.founder_account_minute_requests:
-        raise HTTPException(429, detail="generation_rate_limited")
-    daily = Generation.created_at >= today
-    for scope, cap in (
-        (owner, settings.founder_account_daily_requests),
-        (business, settings.founder_business_daily_requests),
-    ):
-        if db.scalar(recent.where(scope, daily)) >= cap:
-            raise HTTPException(429, detail="generation_rate_limited")
-    if mode == "openai":
-        # Include active calls across midnight until their reservation is reconciled.
-        paid = select(func.coalesce(func.sum(charged_amount()), 0)).where(
-            Generation.mode == "openai", daily | running
-        )
-        for scope, cap in (
-            (text("true"), settings.founder_global_daily_budget_microusd),
-            (owner, settings.founder_account_daily_budget_microusd),
-            (business, settings.founder_business_daily_budget_microusd),
-        ):
-            if db.scalar(paid.where(scope)) + amount > cap:
-                raise HTTPException(429, detail="budget_exceeded")
 
 
 @dataclass
@@ -136,7 +84,7 @@ def admit(
     db: Session, business: Business, conversation: Conversation, user: User, payload: TurnInput
 ) -> Admission:
     # All quotas and the idempotency check share a short, transaction-scoped lock.
-    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BUDGET_LOCK})
+    lock_usage(db)
     recover_expired(db)
     existing = db.scalar(
         select(Generation).where(
@@ -255,7 +203,13 @@ def persist_candidates(
 ) -> None:
     targets = set()
     proposals = []
+    linked = []
     for candidate in completion.candidates:
+        if not set(candidate.evidence_ids) <= prepared.evidence or (
+            candidate.nature in {Nature.EXTERNAL, Nature.ESTIMATE, Nature.CALCULATION}
+            and not candidate.evidence_ids
+        ):
+            return
         target = prepared.knowledge.get(candidate.target_id)
         decision = prepared.knowledge.get(candidate.decision_id)
         if candidate.target_id and (
@@ -284,4 +238,13 @@ def persist_candidates(
                 decision_version=decision[0] if decision else None,
             )
         )
+        linked.append(set(candidate.evidence_ids))
     db.add_all(proposals)
+    db.flush()
+    db.add_all(
+        [
+            ProposalEvidence(proposal_id=proposal.id, evidence_id=evidence)
+            for proposal, identifiers in zip(proposals, linked, strict=True)
+            for evidence in identifiers
+        ]
+    )

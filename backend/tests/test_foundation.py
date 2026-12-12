@@ -31,7 +31,7 @@ def test_postgresql_schema_is_migrated(client):
         inspect(engine).get_table_names()
     )
     with engine.connect() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
 
 
 def test_registration_login_rotation_and_logout(client, register):

@@ -365,3 +365,7 @@ input[type="radio"] { accent-color: var(--green-dark); }
 .builder-bar[data-negative="true"] { background: var(--muted); outline: 1px dashed var(--green-dark); }
 .builder-document { padding: .95rem; border: 1px solid var(--line); background: var(--surface); }
 .builder-document .founder-markdown h1 { font: 400 2rem/1.1 var(--serif); }
+
+.download-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.package-options { border: 0; padding: 0; margin-block: 1rem; }
+.export-panel { margin-block-start: .45rem; }

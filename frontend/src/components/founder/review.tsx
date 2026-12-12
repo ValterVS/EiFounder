@@ -88,6 +88,7 @@ export function KnowledgePanel({ items, locale, conversationPath }: {
             {t.recordOrigin}
           </Link></>}
         </p>
+        {item.simulated && <p className="field-hint">{locale === "pt-BR" ? "Conhecimento simulado" : "Simulated knowledge"}</p>}
         {item.needs_review && <p className="notice">{t.review}</p>}
       </li>)}</ul>}
   </details>;

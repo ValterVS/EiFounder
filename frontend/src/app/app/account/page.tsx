@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
+import { SessionControls } from "@/components/session-controls";
 import { Language } from "@/components/preferences";
 import { messages } from "@/lib/messages";
 import { getAccount } from "@/lib/server";
@@ -18,5 +19,6 @@ export default async function AccountPage() {
       <div><dt>{t.email}</dt><dd>{email}</dd></div>
       <div><dt>{t.language}</dt><dd><Language locale={locale} signedIn /></dd></div>
     </dl>
+    <SessionControls locale={locale} />
   </main>;
 }

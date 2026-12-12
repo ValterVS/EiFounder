@@ -16,6 +16,7 @@ export type BusinessFields = { name: string; objective: string; description: str
 export type Business = BusinessFields & {
   id: string;
   journey: Journey;
+  demo_only?: boolean;
   created_at: string;
   updated_at: string;
   archived_at: string | null;

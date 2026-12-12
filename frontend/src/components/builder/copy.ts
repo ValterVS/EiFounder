@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/contracts";
 
 const labels: Record<string, readonly [string, string]> = {
+  engine_unavailable: ["Motor financeiro indisponível para esta versão", "Financial engine unavailable for this version"],
   loading: ["Carregando…", "Loading…"], save: ["Salvar", "Save"], saved: ["Alterações salvas.", "Changes saved."],
   edit: ["Editar", "Edit"], close: ["Fechar", "Close"], add: ["Adicionar", "Add"], cancel: ["Cancelar", "Cancel"],
   retry: ["Tentar novamente", "Try again"], archived: ["Negócio arquivado", "Archived business"],

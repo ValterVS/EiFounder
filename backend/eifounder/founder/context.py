@@ -1,0 +1,96 @@
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy import case, select
+from sqlalchemy.orm import Session
+
+from ..models import Business
+from .engine import input_bound, responses_request
+from .models import Knowledge, Message, Nature
+
+
+@dataclass
+class PreparedContext:
+    request: dict
+    input_tokens_bound: int
+    # Capture only records actually provided to the model, with their observed versions.
+    knowledge: dict[UUID, tuple[int, str, str]]
+
+
+def prepare(
+    db: Session,
+    business: Business,
+    conversation_id: UUID,
+    current_text: str,
+    locale: str,
+    model: str,
+    limit: int,
+    output_limit: int,
+    *,
+    omit_message_id: UUID | None = None,
+) -> PreparedContext | None:
+    context = {
+        "business": {
+            "name": business.name,
+            "objective": business.objective,
+            "description": business.description,
+            "journey": business.journey,
+        },
+        "locale": locale,
+        "current_message": current_text,
+        "knowledge": [],
+        "recent_history": [],
+    }
+
+    def size() -> int:
+        return input_bound(responses_request(model, context, output_limit))
+
+    # Long descriptions can be abbreviated. Never silently truncate the current user message.
+    while size() > limit and context["business"]["description"]:
+        context["business"]["description"] = context["business"]["description"][
+            : len(context["business"]["description"]) // 2
+        ]
+    minimum = size()
+    if minimum > limit:
+        return None
+    records = db.scalars(
+        select(Knowledge)
+        .where(Knowledge.business_id == business.id)
+        .order_by(
+            Knowledge.needs_review,
+            case((Knowledge.nature.in_([Nature.DECLARED, Nature.DECISION]), 0), else_=1),
+            Knowledge.updated_at.desc(),
+            Knowledge.id,
+        )
+        .limit(32)
+    ).all()
+    included = {}
+    budget_for_knowledge = minimum + (limit - minimum) * 2 // 3
+    for record in records:
+        context["knowledge"].append(
+            {
+                "id": str(record.id),
+                "version": record.version,
+                "topic": record.topic,
+                "nature": record.nature,
+                "title": record.title,
+                "content": record.content,
+                "needs_review": record.needs_review,
+            }
+        )
+        if size() > budget_for_knowledge:
+            context["knowledge"].pop()
+            continue
+        included[record.id] = (record.version, record.topic, record.nature)
+    recent = select(Message).where(
+        Message.conversation_id == conversation_id, Message.status == "completed"
+    )
+    if omit_message_id:
+        recent = recent.where(Message.id != omit_message_id)
+    for message in db.scalars(recent.order_by(Message.position.desc()).limit(16)):
+        context["recent_history"].insert(0, {"role": message.role, "content": message.content})
+        if size() > limit:
+            context["recent_history"].pop(0)
+            break
+    request = responses_request(model, context, output_limit)
+    return PreparedContext(request, input_bound(request), included)

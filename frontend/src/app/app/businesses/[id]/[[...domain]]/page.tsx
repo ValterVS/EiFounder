@@ -1,7 +1,10 @@
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { Documents } from "@/components/builder/documents";
+import { FinanceWorkspace } from "@/components/builder/finance";
+import { Planning } from "@/components/builder/planning";
 import { BusinessForm } from "@/components/business-form";
 import { FounderChat } from "@/components/founder/chat";
 import { Failure } from "@/components/preferences";
@@ -76,10 +79,9 @@ export default async function WorkspacePage({ params, searchParams }: {
           : active === "market" ? <Studies key={id} businessId={id} locale={locale} messageId={search.message} evidenceId={search.evidence} />
           : active === "competitors" || active === "validation"
             ? <ResearchCatalog key={`${id}-${active}`} businessId={id} locale={locale} mode={active} />
-          : <div className="domain-empty">
-          <span className="row-icon"><FileText size={22} aria-hidden="true" /></span>
-          <p>{t.futureText}</p>
-        </div>}
+          : active === "finance" ? <FinanceWorkspace key={id} businessId={id} locale={locale} />
+          : active === "documents" ? <Documents key={id} businessId={id} locale={locale} />
+          : <Planning key={`${id}-${active}`} businessId={id} locale={locale} mode={active} />}
       </section>
     </div>
   </main>;

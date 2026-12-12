@@ -84,6 +84,7 @@ export function Studies({ businessId, locale, messageId, evidenceId }: {
       }
       if (!controller.signal.aborted) {
         setSelectedId(preferred);
+        setEditing(Boolean(messageId) || !preferred);
         setInitialized(true);
       }
     }
@@ -157,7 +158,6 @@ export function Studies({ businessId, locale, messageId, evidenceId }: {
     {failure && <ResearchAlert locale={locale} code={failure} />}
     {notice && <p className="notice success" role="status">{t.saved}</p>}
     <p className="notice">{t.blockedText}</p>
-    {data.test_available && <p className="field-hint">{t.testNotice}</p>}
     {!data.archived && <>
       <button className="button button-outline button-small" onClick={() => resetScope({})}>{t.newInvestigation}</button>
       {editing && <section className="research-section">
@@ -181,6 +181,7 @@ export function Studies({ businessId, locale, messageId, evidenceId }: {
               scope[key] ? <div key={key}><dt>{t.labels[key]}</dt><dd>{String(scope[key])}</dd></div> : null)}
           </dl>
           <p className="field-hint">{t.scopeDisclosure}</p>
+          {data.test_available && <p className="field-hint">{t.testNotice}</p>}
           <div className="founder-buttons">
             <button className="button button-primary button-small" disabled={starting} onClick={() => void start("manual")}>{t.manual}</button>
             {data.test_available && <button className="button button-outline button-small" disabled={starting} onClick={() => void start("test")}>{t.test}</button>}

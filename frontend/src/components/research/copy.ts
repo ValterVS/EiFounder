@@ -3,7 +3,7 @@ import type { Locale } from "@/lib/contracts";
 const pt = {
   loading: "Carregando…", save: "Salvar", retry: "Tentar novamente", edit: "Editar", cancel: "Cancelar",
   scope: "Escopo da investigação", reviewScope: "Revisar escopo", saved: "Registro salvo.",
-  history: "Investigações anteriores", open: "Abrir", record: "Registro",
+  history: "Investigações anteriores", open: "Abrir", record: "Mais detalhes",
   none: "Nenhum registro neste negócio.", unknown: "Desconhecido", newInvestigation: "Nova investigação",
   manual: "Iniciar investigação manual", test: "Executar simulação", blocked: "Busca externa bloqueada",
   blockedText: "A busca real aguarda um limite financeiro verificável. Registre fontes e evidências manualmente.",
@@ -83,7 +83,7 @@ const pt = {
 const en: typeof pt = {
   loading: "Loading…", save: "Save", retry: "Try again", edit: "Edit", cancel: "Cancel",
   scope: "Investigation scope", reviewScope: "Review scope", saved: "Record saved.",
-  history: "Past investigations", open: "Open", record: "Record",
+  history: "Past investigations", open: "Open", record: "More details",
   none: "No records for this business.", unknown: "Unknown", newInvestigation: "New investigation",
   manual: "Start manual investigation", test: "Run simulation", blocked: "External search blocked",
   blockedText: "Live search awaits a verifiable cost ceiling. You can record sources and evidence manually.",

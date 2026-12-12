@@ -1,8 +1,9 @@
-import { ArrowLeft, FileText, MessageCircle } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { BusinessForm } from "@/components/business-form";
+import { FounderChat } from "@/components/founder/chat";
 import { Failure } from "@/components/preferences";
 import { ArchiveControl, MobileDomains, TrackWorkspace } from "@/components/workspace-controls";
 import { type Business, domains, isDomain, workspacePath } from "@/lib/contracts";
@@ -11,7 +12,7 @@ import { getLocale, readApi } from "@/lib/server";
 
 export default async function WorkspacePage({ params, searchParams }: {
   params: Promise<{ id: string; domain?: string[] }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; conversation?: string }>;
 }) {
   const [{ id, domain }, search, locale] = await Promise.all([params, searchParams, getLocale()]);
   const active = domain?.[0] ?? "overview";
@@ -28,8 +29,6 @@ export default async function WorkspacePage({ params, searchParams }: {
     {back}<Failure code="unavailable" locale={locale} />
   </main>;
   const business = result.data;
-  const fallbackText = active === "conversation" ? t.conversationText : t.futureText;
-  const DomainIcon = active === "conversation" ? MessageCircle : FileText;
 
   return <main id="main" className="page-width workspace-layout">
     <aside className="workspace-sidebar">
@@ -67,9 +66,11 @@ export default async function WorkspacePage({ params, searchParams }: {
             </dl>
           </> : <BusinessForm locale={locale} initialJourney={business.journey} business={business} />}
           <ArchiveControl locale={locale} business={business} />
-        </> : <div className="domain-empty">
-          <span className="row-icon"><DomainIcon size={22} aria-hidden="true" /></span>
-          <p>{fallbackText}</p>
+        </> : active === "conversation"
+          ? <FounderChat key={id} businessId={id} locale={locale} initialConversationId={search.conversation} />
+          : <div className="domain-empty">
+          <span className="row-icon"><FileText size={22} aria-hidden="true" /></span>
+          <p>{t.futureText}</p>
         </div>}
       </section>
     </div>

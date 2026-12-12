@@ -2,6 +2,7 @@ from alembic import context
 
 from eifounder import models  # noqa: F401 - registers all models
 from eifounder.db import Base, engine
+from eifounder.founder import models as founder_models  # noqa: F401
 
 if context.is_offline_mode():
     context.configure(

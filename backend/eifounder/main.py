@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import auth, businesses
 from .db import DB
+from .founder.routes import router as founder_router
 
 MAX_BODY_BYTES = 16 * 1024
 logger = logging.getLogger("eifounder")
@@ -67,11 +68,19 @@ class RequestPolicy:
             nonlocal started
             if message["type"] == "http.response.start":
                 started = True
+                cache = next(
+                    (
+                        value
+                        for name, value in message.get("headers", [])
+                        if name.lower() == b"cache-control" and value == b"no-store, no-transform"
+                    ),
+                    b"no-store",
+                )
                 message["headers"] = [
                     (name, value)
                     for name, value in message.get("headers", [])
                     if name.lower() != b"cache-control"
-                ] + [(b"cache-control", b"no-store")]
+                ] + [(b"cache-control", cache)]
             await send(message)
 
         try:
@@ -87,6 +96,7 @@ app = FastAPI(title="EiFounder API", version="1.0", docs_url=None, redoc_url=Non
 app.add_middleware(RequestPolicy)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
+app.include_router(founder_router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)

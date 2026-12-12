@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from ..businesses import owned_business
 from ..config import settings
 from ..db import DB
-from ..founder.models import Conversation, Knowledge, KnowledgeVersion, Message, Topic
+from ..founder.models import Conversation, Generation, Knowledge, KnowledgeVersion, Message, Topic
 from ..founder.runs import recover_expired
 from ..security import CurrentUser, now
 from ..usage import daily_totals, lock_usage, recover_research, reserve
@@ -20,7 +20,8 @@ from .contracts import (
     SourceInput,
 )
 from .engine import run_simulation
-from .models import Evidence, EvidenceSource, Investigation, Source
+from .models import Evidence, EvidenceSource, Hypothesis, HypothesisEvidence, Investigation, Source
+from .validation import add_change
 
 router = APIRouter(prefix="/businesses/{business_id}/research")
 SCOPE = (
@@ -28,7 +29,7 @@ SCOPE = (
     "knowledge_id message_id previous_id mode"
 )
 RUN = (
-    "id " + SCOPE + " status summary limitations created_at finished_at input_tokens "
+    "id " + SCOPE + " simulated status summary limitations created_at finished_at input_tokens "
     "output_tokens queries tool_calls reserved_microusd estimated_microusd"
 )
 SOURCE = (
@@ -72,6 +73,7 @@ def dashboard(business_id: UUID, db: DB, user: CurrentUser) -> dict:
         select(Knowledge)
         .where(
             Knowledge.business_id == business_id,
+            Knowledge.simulated.is_(False),
             Knowledge.topic.in_(
                 [Topic.QUESTION, Topic.HYPOTHESIS, Topic.OPPORTUNITY, Topic.DECISION]
             ),
@@ -95,7 +97,11 @@ def check_scope(db: DB, business_id: UUID, payload: InvestigationInput):
         (Investigation, payload.previous_id),
     ):
         if identifier:
-            scoped(db, model, business_id, identifier)
+            record = scoped(db, model, business_id, identifier)
+            if payload.mode != "test" and (
+                getattr(record, "simulated", False) or getattr(record, "mode", None) == "test"
+            ):
+                raise HTTPException(422, detail="research_test_source")
     if payload.message_id:
         message = db.scalar(
             select(Message.id)
@@ -104,6 +110,8 @@ def check_scope(db: DB, business_id: UUID, payload: InvestigationInput):
         )
         if message is None:
             raise HTTPException(404, detail="research_record_not_found")
+        if payload.mode != "test" and simulated_answer(db, message):
+            raise HTTPException(422, detail="research_test_source")
 
 
 @router.post("/investigations", status_code=201)
@@ -158,6 +166,7 @@ def start(
         **payload.model_dump(),
         business_id=business_id,
         owner_id=user.id,
+        simulated=payload.mode == "test",
         status="pending",
         deadline=deadline,
     )
@@ -306,6 +315,7 @@ def review_evidence(
         and row.stance == "challenges"
         and row.review == "accepted"
         and investigation.mode != "test"
+        and not investigation.simulated
     ):
         decision = knowledge_for(db, business_id, row.decision_id, Topic.DECISION)
         previous = db.get(KnowledgeVersion, (decision.id, decision.version))
@@ -324,6 +334,25 @@ def review_evidence(
                 source_message_id=previous.source_message_id if previous else None,
             )
         )
+    if (
+        row.stance == "challenges"
+        and row.review == "accepted"
+        and not investigation.simulated
+        and investigation.mode != "test"
+    ):
+        for hypothesis in db.scalars(
+            select(Hypothesis)
+            .join(HypothesisEvidence)
+            .where(
+                HypothesisEvidence.evidence_id == row.id,
+                Hypothesis.business_id == business_id,
+                Hypothesis.state == "validated",
+            )
+        ):
+            hypothesis.state = "inconclusive"
+            hypothesis.version += 1
+            knowledge = db.get(Knowledge, hypothesis.knowledge_id)
+            add_change(db, hypothesis, knowledge.content, user.id)
     db.commit()
     return evidence_info(db, row)
 
@@ -332,6 +361,17 @@ def review_evidence(
 def get_evidence(business_id: UUID, evidence_id: UUID, db: DB, user: CurrentUser) -> dict:
     owned_business(db, user.id, business_id)
     return evidence_info(db, scoped(db, Evidence, business_id, evidence_id))
+
+
+def simulated_answer(db: DB, message_id: UUID) -> bool:
+    return (
+        db.scalar(
+            select(Generation.id).where(
+                Generation.assistant_message_id == message_id, Generation.mode == "test"
+            )
+        )
+        is not None
+    )
 
 
 @router.get("/messages/{message_id}/scope")
@@ -348,4 +388,6 @@ def seed_from_conversation(business_id: UUID, message_id: UUID, db: DB, user: Cu
     )
     if row is None:
         raise HTTPException(404, detail="research_record_not_found")
+    if simulated_answer(db, row.id):
+        raise HTTPException(422, detail="research_test_source")
     return {"question": row.content.strip()[:700]}

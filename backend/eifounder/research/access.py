@@ -44,6 +44,8 @@ def serialize(record, fields: str) -> dict:
 
 def knowledge_for(db: Session, business_id: UUID, identifier: UUID, topic: Topic):
     record = scoped(db, Knowledge, business_id, identifier)
+    if record.simulated:
+        raise HTTPException(422, detail="research_test_source")
     if record.topic != topic:
         raise HTTPException(422, detail="invalid_input")
     return record

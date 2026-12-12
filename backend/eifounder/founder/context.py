@@ -1,14 +1,14 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import case, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from ..builder.context import planning_context
 from ..models import Business
 from ..research.context import context_items
 from .engine import input_bound, responses_request
-from .models import Knowledge, Message, Nature
+from .models import Generation, Knowledge, Message, Nature
 
 
 @dataclass
@@ -31,6 +31,7 @@ def prepare(
     output_limit: int,
     *,
     omit_message_id: UUID | None = None,
+    simulated: bool = False,
 ) -> PreparedContext | None:
     context = {
         "business": {
@@ -60,7 +61,7 @@ def prepare(
         return None
     records = db.scalars(
         select(Knowledge)
-        .where(Knowledge.business_id == business.id)
+        .where(Knowledge.business_id == business.id, or_(Knowledge.simulated.is_(False), simulated))
         .order_by(
             Knowledge.needs_review,
             case((Knowledge.nature.in_([Nature.DECLARED, Nature.DECISION]), 0), else_=1),
@@ -104,6 +105,18 @@ def prepare(
     recent = select(Message).where(
         Message.conversation_id == conversation_id, Message.status == "completed"
     )
+    if not simulated:
+        recent = recent.where(
+            ~select(Generation.id)
+            .where(
+                Generation.mode == "test",
+                or_(
+                    Generation.assistant_message_id == Message.id,
+                    Generation.user_message_id == Message.id,
+                ),
+            )
+            .exists()
+        )
     if omit_message_id:
         recent = recent.where(Message.id != omit_message_id)
     for message in db.scalars(recent.order_by(Message.position.desc()).limit(16)):

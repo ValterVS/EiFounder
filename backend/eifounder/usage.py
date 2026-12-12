@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -18,7 +18,7 @@ def lock_usage(db: Session) -> None:
 
 
 def utc_day(timestamp: datetime) -> datetime:
-    return timestamp.replace(hour=0, minute=0, second=0, microsecond=0)
+    return timestamp.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def recover_research(db: Session, business_id: UUID | None = None) -> None:
@@ -39,6 +39,7 @@ def ledger():
             record.business_id,
             record.owner_id,
             record.created_at,
+            record.finished_at,
             record.status,
             record.mode,
             func.coalesce(record.estimated_microusd, record.reserved_microusd).label("cost"),
@@ -51,13 +52,17 @@ def ledger():
 
 def daily_totals(db: Session, owner_id: UUID, business_id: UUID) -> dict:
     entry = ledger().c
+    day = utc_day(now())
+    billable_day = (
+        (entry.created_at >= day)
+        | (entry.finished_at >= day)
+        | entry.status.in_(["pending", "running"])
+    )
     total, business = db.execute(
         select(
             func.coalesce(func.sum(entry.cost), 0),
             func.coalesce(func.sum(entry.cost).filter(entry.business_id == business_id), 0),
-        ).where(
-            entry.mode == "openai", entry.owner_id == owner_id, entry.created_at >= utc_day(now())
-        )
+        ).where(entry.mode == "openai", entry.owner_id == owner_id, billable_day)
     ).one()
     return {
         "business_microusd": int(business),
@@ -109,7 +114,7 @@ def reserve(
 
     if mode == "openai":
         paid = select(func.coalesce(func.sum(entry.cost), 0)).where(
-            entry.mode == mode, daily | active
+            entry.mode == mode, daily | active | (entry.finished_at >= utc_day(timestamp))
         )
         for scope, cap in (
             (text("true"), settings.founder_global_daily_budget_microusd),

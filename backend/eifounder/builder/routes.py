@@ -23,7 +23,15 @@ from .contracts import (
     TaskInput,
     validate_palette,
 )
-from .finance import ENGINE, CurrencyInput, FinancialScenario, ScenarioInput, decimal_json, project
+from .finance import (
+    ENGINE,
+    CurrencyInput,
+    FinancialScenario,
+    ScenarioInput,
+    UnsupportedFinancialEngine,
+    decimal_json,
+    reproduce,
+)
 from .models import (
     Dependency,
     Metric,
@@ -85,9 +93,11 @@ def check_references(db: DB, business_id: UUID, values: dict):
     for field, model in REFERENCES.items():
         if values.get(field):
             linked[field] = scoped(db, model, business_id, values[field])
+    if (source := linked.get("knowledge_id")) and source.simulated:
+        raise HTTPException(422, detail="research_test_source")
     if evidence := linked.get("evidence_id"):
         study = db.get(Investigation, evidence.investigation_id)
-        if evidence.review != "accepted" or study.mode == "test":
+        if evidence.review != "accepted" or study.mode == "test" or study.simulated:
             raise HTTPException(422, detail="builder_requires_evidence")
     return linked
 
@@ -97,12 +107,15 @@ def section_info(db: DB, record: Section, revision: SectionRevision) -> dict:
     source = knowledge
     if knowledge and knowledge.version != revision.knowledge_version:
         source = db.get(KnowledgeVersion, (knowledge.id, revision.knowledge_version))
+    evidence = db.get(Evidence, revision.evidence_id) if revision.evidence_id else None
+    study = db.get(Investigation, evidence.investigation_id) if evidence else None
     versions = revision.related_versions
     changed = any(
         (referenced := db.get(REFERENCES[key], getattr(revision, key))) is None
         or referenced.version != version
         for key, version in versions.items()
     )
+    simulated = bool((knowledge and knowledge.simulated) or (study and study.simulated))
     return {
         **serialize(revision, SECTION_FIELDS + " knowledge_version created_at"),
         "id": record.id,
@@ -110,7 +123,9 @@ def section_info(db: DB, record: Section, revision: SectionRevision) -> dict:
         "version": revision.version,
         "source_text": source.content if source else None,
         "reference_versions": versions,
+        "simulated": simulated,
         "source_review": changed
+        or bool(evidence and (evidence.stance == "challenges" or evidence.review != "accepted"))
         or bool(
             knowledge
             and (knowledge.version != revision.knowledge_version or knowledge.needs_review)
@@ -157,6 +172,7 @@ def catalog(business_id: UUID, db: DB, user: CurrentUser) -> dict:
             Evidence.business_id == business_id,
             Evidence.review == "accepted",
             Investigation.mode != "test",
+            Investigation.simulated.is_(False),
         )
         .order_by(Evidence.created_at.desc(), Evidence.id)
         .limit(200)
@@ -173,6 +189,7 @@ def catalog(business_id: UUID, db: DB, user: CurrentUser) -> dict:
             "knowledge_id": [
                 serialize(row, "id title content version")
                 for row in limited(db, Knowledge, business_id, 300)
+                if not row.simulated
             ],
             "evidence_id": [serialize(row, "id claim") for row in approved_evidence],
             "scenario_id": [
@@ -357,17 +374,19 @@ def price_sources_changed(db: DB, plan: FinancialScenario) -> bool:
 
 
 def scenario_info(db: DB, row: Scenario, revision: ScenarioRevision) -> dict:
-    if revision.engine != ENGINE:
-        raise HTTPException(409, detail="builder_engine_unavailable")
-    plan = FinancialScenario.model_validate(revision.assumptions)
+    try:
+        plan, projection = reproduce(revision.engine, revision.assumptions)
+    except UnsupportedFinancialEngine:
+        plan, projection = None, None
     return {
         "id": row.id,
         "version": revision.version,
         "currency": revision.currency,
         "assumptions": revision.assumptions,
-        "projection": decimal_json(project(plan)),
+        "engine": revision.engine,
+        "projection": projection,
         "current_version": row.version,
-        "price_source_review": price_sources_changed(db, plan),
+        "price_source_review": bool(plan and price_sources_changed(db, plan)),
     }
 
 

@@ -44,6 +44,10 @@ class Registration(Login):
     locale: Locale = Locale.PT
 
 
+class Reauthenticate(Input):
+    password: LoginPassword
+
+
 class Preferences(Input):
     locale: Locale
 
@@ -70,6 +74,7 @@ class NewBusiness(Input):
 
 
 class BusinessDetails(BaseModel):
+    demo_only: bool = False
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID

@@ -3,6 +3,7 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -11,6 +12,7 @@ from sqlalchemy import (
     String,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -57,6 +59,7 @@ class AuthAttempt(Base):
 
 
 class Business(Base):
+    demo_only: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     __tablename__ = "businesses"
 
     currency: Mapped[str] = mapped_column(String(3), default="BRL", server_default="BRL")

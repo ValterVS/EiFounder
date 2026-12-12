@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..businesses import owned_business
 from ..config import settings
 from ..db import DB
-from ..research.models import Hypothesis, ProposalEvidence, Risk
+from ..research.models import Evidence, Hypothesis, Investigation, ProposalEvidence, Risk
 from ..security import CurrentUser, now
 from ..usage import daily_totals
 from .contracts import (
@@ -218,6 +218,20 @@ def apply_proposal(
     db: Session, business_id: UUID, proposal: Proposal, run: Generation, payload: Review
 ) -> None:
     fields = payload.edited or proposal
+    simulated = run.mode == "test"
+    links = db.scalars(
+        select(Evidence)
+        .join(ProposalEvidence, ProposalEvidence.evidence_id == Evidence.id)
+        .where(ProposalEvidence.proposal_id == proposal.id)
+    ).all()
+    if any(
+        e.business_id != business_id
+        or e.review != "accepted"
+        or db.get(Investigation, e.investigation_id).mode == "test"
+        or db.get(Investigation, e.investigation_id).simulated
+        for e in links
+    ):
+        raise HTTPException(409, detail="proposal_conflict")
     if fields.nature in {"external", "estimate", "calculation"} and not db.scalar(
         select(ProposalEvidence.evidence_id)
         .where(ProposalEvidence.proposal_id == proposal.id)
@@ -235,6 +249,7 @@ def apply_proposal(
         or item.business_id != business_id
         or item.version != proposal.target_version
         or item.topic != fields.topic
+        or item.simulated != simulated
     ):
         raise HTTPException(409, detail="proposal_conflict")
     if proposal.decision_id:
@@ -243,6 +258,7 @@ def apply_proposal(
             not dependency
             or dependency.business_id != business_id
             or dependency.version != proposal.decision_version
+            or dependency.simulated != simulated
         ):
             raise HTTPException(409, detail="proposal_conflict")
         if fields.topic == Topic.DECISION:
@@ -258,7 +274,7 @@ def apply_proposal(
         )
         if count >= 200:
             raise HTTPException(409, detail="knowledge_limit")
-        item = Knowledge(business_id=business_id, version=0)
+        item = Knowledge(business_id=business_id, version=0, simulated=simulated)
         db.add(item)
     item.version += 1
     item.topic, item.nature, item.title, item.content = (
@@ -297,6 +313,7 @@ def apply_proposal(
                         title=dependent.title,
                         content=dependent.content,
                         origin=dependent.origin,
+                        simulated=dependent.simulated,
                     )
                 )
     db.add(
@@ -310,6 +327,7 @@ def apply_proposal(
             title=item.title,
             content=item.content,
             origin=item.origin,
+            simulated=simulated,
         )
     )
     proposal.result_id = item.id
@@ -340,6 +358,7 @@ def knowledge(business_id: UUID, db: DB, user: CurrentUser) -> list[KnowledgeInf
             version=item.version,
             origin=item.origin,
             needs_review=item.needs_review,
+            simulated=item.simulated,
             decision_id=item.decision_id,
             source_message_id=version.source_message_id,
             source_conversation_id=conversation_id,

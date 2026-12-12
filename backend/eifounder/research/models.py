@@ -31,6 +31,7 @@ class BusinessRecord:
 
 
 class Investigation(BusinessRecord, Base):
+    simulated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     __tablename__ = "research_investigations"
     __table_args__ = (
         UniqueConstraint("business_id", "request_id", name="uq_research_request"),

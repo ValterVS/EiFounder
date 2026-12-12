@@ -152,6 +152,7 @@ class Generation(Base):
 
 
 class Knowledge(Base):
+    simulated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     __tablename__ = "founder_knowledge"
     __table_args__ = (
         Index("ix_founder_knowledge_business_updated", "business_id", "updated_at", "id"),
@@ -205,6 +206,7 @@ class Proposal(Base):
 
 
 class KnowledgeVersion(Base):
+    simulated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     __tablename__ = "founder_knowledge_versions"
 
     knowledge_id: Mapped[UUID] = mapped_column(

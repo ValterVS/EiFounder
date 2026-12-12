@@ -3,7 +3,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from .config import SESSION_COOKIE, settings
-from .contracts import Account, Login, Preferences, Registration
+from .contracts import Account, Login, Preferences, Reauthenticate, Registration
 from .db import DB
 from .models import SessionRecord, User
 from .security import (
@@ -74,3 +74,15 @@ def preferences(payload: Preferences, user: CurrentUser, db: DB) -> Account:
     user.locale = payload.locale
     db.commit()
     return Account.model_validate(user)
+
+
+@router.post("/logout-all", status_code=204)
+def revoke_sessions(payload: Reauthenticate, response: Response, db: DB, user: CurrentUser):
+    charge_attempt(db, user.email, "revoke")
+    if not verify_password(user.password_hash, payload.password):
+        raise HTTPException(401, detail="invalid_credentials")
+    db.execute(delete(SessionRecord).where(SessionRecord.user_id == user.id))
+    db.commit()
+    response.delete_cookie(
+        SESSION_COOKIE, httponly=True, secure=settings.cookie_secure, samesite="lax", path="/"
+    )

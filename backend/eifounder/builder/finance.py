@@ -341,3 +341,19 @@ def decimal_json(value):
     if isinstance(value, list):
         return [decimal_json(item) for item in value]
     return value
+
+
+class UnsupportedFinancialEngine(ValueError):
+    pass
+
+
+FINANCIAL_ENGINES = {ENGINE: (FinancialScenario, project)}
+
+
+def reproduce(engine: str, assumptions: dict) -> tuple[FinancialScenario, dict]:
+    evaluator = FINANCIAL_ENGINES.get(engine)
+    if evaluator is None:
+        raise UnsupportedFinancialEngine(engine)
+    contract, compute = evaluator
+    plan = contract.model_validate(assumptions)
+    return plan, decimal_json(compute(plan))

@@ -17,6 +17,7 @@ def context_items(db: Session, business_id: UUID) -> list[dict]:
             Evidence.review == "accepted",
             Investigation.business_id == business_id,
             Investigation.mode != "test",
+            Investigation.simulated.is_(False),
             Investigation.status.in_(["completed", "partial"]),
         )
         .order_by(Evidence.created_at.desc(), Evidence.id)
@@ -40,6 +41,7 @@ def context_items(db: Session, business_id: UUID) -> list[dict]:
         .where(
             Investigation.business_id == business_id,
             Investigation.mode != "test",
+            Investigation.simulated.is_(False),
             Investigation.status.in_(["completed", "partial"]),
             Investigation.summary != "",
         )
@@ -76,7 +78,11 @@ def context_items(db: Session, business_id: UUID) -> list[dict]:
         for item, knowledge in db.execute(
             select(model, Knowledge)
             .join(Knowledge, Knowledge.id == model.knowledge_id)
-            .where(model.business_id == business_id, Knowledge.business_id == business_id)
+            .where(
+                model.business_id == business_id,
+                Knowledge.business_id == business_id,
+                Knowledge.simulated.is_(False),
+            )
             .order_by(model.created_at.desc())
             .limit(4)
         ):

@@ -138,7 +138,7 @@ def save_competitor(
         raise HTTPException(422, detail="research_test_source")
     if payload.investigation_id:
         item = scoped(db, Investigation, business_id, payload.investigation_id)
-        if item.mode == "test":
+        if item.mode == "test" or item.simulated:
             raise HTTPException(422, detail="research_test_source")
     identity = folded(payload.name) + "|" + folded(payload.region)
     if len(identity) > 450:
@@ -251,6 +251,9 @@ def save_hypothesis(
             and payload.criteria
             and payload.observed
             and (supporting or experiment)
+            and not any(
+                item.review == "accepted" and item.stance == "challenges" for item in evidence
+            )
         ):
             raise HTTPException(422, detail="validation_requires_evidence")
     identifier = row.knowledge_id if row else payload.knowledge_id
@@ -285,7 +288,10 @@ def save_hypothesis(
 
 def reviewable_evidence(db: DB, business_id: UUID, identifiers: list[UUID]):
     evidence = verify_ids(db, Evidence, business_id, identifiers)
-    if any(db.get(Investigation, item.investigation_id).mode == "test" for item in evidence):
+    if any(
+        (study := db.get(Investigation, item.investigation_id)).mode == "test" or study.simulated
+        for item in evidence
+    ):
         raise HTTPException(422, detail="research_test_source")
     return evidence
 

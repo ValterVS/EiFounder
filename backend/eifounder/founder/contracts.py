@@ -95,6 +95,7 @@ class ProposalInfo(Output):
 
 
 class KnowledgeInfo(Output):
+    simulated: bool = False
     id: UUID
     version: int
     topic: Topic

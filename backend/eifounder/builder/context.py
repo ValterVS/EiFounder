@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from .finance import FinancialScenario, decimal_json, project
+from .finance import UnsupportedFinancialEngine, decimal_json, reproduce
 from .models import Metric, Persona, ProductItem, Scenario, ScenarioRevision, Segment, Task
 from .routes import current_sections, limited, price_sources_changed
 
@@ -8,7 +8,7 @@ from .routes import current_sections, limited, price_sources_changed
 def planning_context(db, business_id):
     selected = []
     for row in current_sections(db, business_id):
-        if row["state"] == "confirmed" and not row["source_review"]:
+        if row["state"] == "confirmed" and not row["source_review"] and not row["simulated"]:
             text = row["body"] or row["source_text"]
             if text:
                 selected.append(
@@ -42,8 +42,10 @@ def planning_context(db, business_id):
     )
     if scenario:
         revision = db.get(ScenarioRevision, (scenario.id, scenario.version))
-        plan = FinancialScenario.model_validate(revision.assumptions)
-        frame = project(plan)
+        try:
+            plan, frame = reproduce(revision.engine, revision.assumptions)
+        except UnsupportedFinancialEngine:
+            return [{"type": "scenario_unavailable", "engine": revision.engine}, *selected[:39]]
         selected.insert(
             0,
             {

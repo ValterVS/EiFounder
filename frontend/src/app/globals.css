@@ -310,3 +310,27 @@ input[type="radio"] { accent-color: var(--green-dark); }
 @media (max-width: 1080px) {
   .founder-layout { grid-template-columns: 1fr; gap: 1rem; }
 }
+
+.research-stack { display: grid; gap: .9rem; margin-top: .9rem; min-width: 0; }
+.research-stack > .button { justify-self: start; }
+.research-section { border-block-start: 1px solid var(--line); padding-block: .8rem; min-width: 0; }
+.research-section h3, .research-rows h3 { font: 400 1.65rem/1.14 var(--serif); }
+.research-section h4 { font-weight: 650; margin-block: .9rem .2rem; }
+.research-form { gap: .7rem; margin-block: .65rem; max-width: 660px; }
+.research-form label { overflow-wrap: anywhere; }
+.research-stack select { min-width: 0; max-width: 100%; width: 100%; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); padding: .55rem .7rem; }
+.research-rows > li { border-top: 1px solid var(--line); padding-block: .7rem; overflow-wrap: anywhere; }
+.research-rows a, .research-references a, .research-reference { color: var(--green-dark); text-decoration: underline; overflow-wrap: anywhere; }
+.research-reference { display: inline-block; margin-inline-end: .7rem; }
+.research-scope > div { display: grid; grid-template-columns: minmax(6rem, .26fr) minmax(0, 1fr); gap: .6rem; padding-block: .24rem; }
+.research-scope dd { overflow-wrap: anywhere; margin: 0; }
+.research-checks { display: grid; gap: .4rem; min-width: 0; padding: .4rem .6rem; border: 1px solid var(--line); }
+.research-checks label, .research-consent { display: flex; align-items: baseline; gap: .5rem; }
+.research-checks input, .research-consent input { accent-color: var(--green-dark); flex-shrink: 0; }
+.research-table { max-width: 100%; overflow-x: auto; }
+.research-table table { width: 100%; min-width: 680px; border-collapse: collapse; text-align: left; }
+.research-table caption { text-align: left; font-weight: 650; margin-bottom: .4rem; }
+.research-table th, .research-table td { border-bottom: 1px solid var(--line); padding: .55rem; vertical-align: top; min-width: 88px; }
+.research-tabs [aria-pressed="true"] { background: var(--sage); border-color: var(--green-dark); }
+.research-references { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.research-rows blockquote { border-inline-start: 2px solid var(--green); padding-inline-start: .55rem; }

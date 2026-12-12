@@ -5,6 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { BusinessForm } from "@/components/business-form";
 import { FounderChat } from "@/components/founder/chat";
 import { Failure } from "@/components/preferences";
+import { ResearchCatalog } from "@/components/research/catalog";
+import { Studies } from "@/components/research/studies";
 import { ArchiveControl, MobileDomains, TrackWorkspace } from "@/components/workspace-controls";
 import { type Business, domains, isDomain, workspacePath } from "@/lib/contracts";
 import { formatDate, messages } from "@/lib/messages";
@@ -12,7 +14,7 @@ import { getLocale, readApi } from "@/lib/server";
 
 export default async function WorkspacePage({ params, searchParams }: {
   params: Promise<{ id: string; domain?: string[] }>;
-  searchParams: Promise<{ created?: string; conversation?: string }>;
+  searchParams: Promise<{ created?: string; conversation?: string; message?: string; evidence?: string; guide?: string }>;
 }) {
   const [{ id, domain }, search, locale] = await Promise.all([params, searchParams, getLocale()]);
   const active = domain?.[0] ?? "overview";
@@ -67,7 +69,13 @@ export default async function WorkspacePage({ params, searchParams }: {
           </> : <BusinessForm locale={locale} initialJourney={business.journey} business={business} />}
           <ArchiveControl locale={locale} business={business} />
         </> : active === "conversation"
-          ? <FounderChat key={id} businessId={id} locale={locale} initialConversationId={search.conversation} />
+          ? <FounderChat key={id} businessId={id} locale={locale} initialConversationId={search.conversation}
+            initialPrompt={search.guide === "interviews" ? (locale === "en"
+              ? "Suggest neutral interview questions for a hypothesis in this business. Ask which hypothesis if needed."
+              : "Sugira perguntas neutras para entrevistar clientes sobre uma hipótese deste negócio. Peça que eu identifique a hipótese se necessário.") : undefined} />
+          : active === "market" ? <Studies key={id} businessId={id} locale={locale} messageId={search.message} evidenceId={search.evidence} />
+          : active === "competitors" || active === "validation"
+            ? <ResearchCatalog key={`${id}-${active}`} businessId={id} locale={locale} mode={active} />
           : <div className="domain-empty">
           <span className="row-icon"><FileText size={22} aria-hidden="true" /></span>
           <p>{t.futureText}</p>

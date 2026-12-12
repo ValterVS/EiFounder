@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
 
     release_environment: Literal["development", "test", "staging", "production"] = "development"
+    release_instance_id: str = Field(default="", max_length=80)
     database_url: SecretStr
     cookie_secure: bool = True
     session_hours: int = Field(default=168, ge=1, le=720)
@@ -29,11 +30,11 @@ class Settings(BaseSettings):
     founder_allow_external_voice: bool = False
     founder_voice_model: str = "gpt-realtime-mini"
     openai_api_key: SecretStr | None = None
-    founder_text_model: str = "gpt-5-mini"
-    founder_allowed_text_models: str = "gpt-5-mini"
-    founder_context_limit: int = Field(default=12000, ge=4096, le=64000)
+    founder_text_model: str = "gpt-6.1-terra"
+    founder_allowed_text_models: str = "gpt-6.1-terra"
+    founder_context_limit: int = Field(default=16000, ge=4096, le=64000)
     founder_message_limit: int = Field(default=4000, ge=100, le=4000)
-    founder_output_tokens: int = Field(default=1200, ge=128, le=4000)
+    founder_output_tokens: int = Field(default=2000, ge=128, le=4000)
     founder_timeout_seconds: int = Field(default=45, ge=2, le=120)
     founder_global_concurrency: int = Field(default=4, ge=1, le=32)
     founder_account_concurrency: int = Field(default=2, ge=1, le=8)

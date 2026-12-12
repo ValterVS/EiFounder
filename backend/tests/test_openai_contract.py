@@ -27,6 +27,7 @@ def test_official_responses_sse_contract_offline(case):
             "content": "O público pode pagar por entrega",
             "target_id": None,
             "decision_id": None,
+            "evidence_ids": [],
         }
         output = [
             {
@@ -55,6 +56,8 @@ def test_official_responses_sse_contract_offline(case):
             data = json.loads(request.content)
             assert data["store"] is False and data["stream"] is True
             assert data["max_output_tokens"] == 500
+            assert data["service_tier"] == "default"
+            assert data["model"] == "gpt-6.1-terra"
             assert data["tools"][0]["strict"] is True
             assert data["parallel_tool_calls"] is False
             stream = wire("response.output_text.delta", delta="Primeiro ")
@@ -78,7 +81,7 @@ def test_official_responses_sse_contract_offline(case):
                 200, content=stream.encode(), headers={"Content-Type": "text/event-stream"}
             )
 
-        request = responses_request("gpt-5-mini", {"business": {"journey": "idea"}}, 500)
+        request = responses_request("gpt-6.1-terra", {"business": {"journey": "idea"}}, 500)
         async with AsyncOpenAI(
             api_key="offline-only",
             max_retries=0,
@@ -89,6 +92,7 @@ def test_official_responses_sse_contract_offline(case):
         terminal = result[2]
         assert isinstance(terminal, Completion)
         assert terminal.failed == (case in {"refused", "incomplete", "failed"})
+        assert terminal.usage.input_tokens == 42 and terminal.usage.output_tokens == 11
         assert terminal.usage.cached_tokens == 3
         assert terminal.usage.provider_id == "resp_offline"
         assert len(terminal.candidates) == int(case == "valid")

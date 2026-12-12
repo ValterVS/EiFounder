@@ -13,6 +13,10 @@ from .security import now
 BUDGET_LOCK = 476321907
 
 
+def estimate(input_tokens: int, output_tokens: int, input_price: int, output_price: int) -> int:
+    return (input_tokens * input_price + output_tokens * output_price + 999_999) // 1_000_000
+
+
 def lock_usage(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BUDGET_LOCK})
 

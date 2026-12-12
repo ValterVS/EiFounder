@@ -21,6 +21,7 @@ services:
       DATABASE_URL: postgresql+psycopg://eifounder:${POSTGRES_PASSWORD}@db:5432/eifounder
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       RELEASE_ENVIRONMENT: ${RELEASE_ENVIRONMENT:-development}
+      RELEASE_INSTANCE_ID: ${RELEASE_INSTANCE_ID:-}
       SESSION_HOURS: ${SESSION_HOURS:-168}
     depends_on:
       db:

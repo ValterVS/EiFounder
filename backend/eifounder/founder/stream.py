@@ -14,10 +14,12 @@ from starlette.concurrency import run_in_threadpool
 from ..config import settings
 from ..db import SessionLocal
 from ..models import Business
+from ..release.pilot import pilot_active
 from ..security import now
-from .engine import Completion, Delta, OpenAIProvider, TestProvider
+from ..usage import estimate
+from .engine import OPENAI_BASE_URL, Completion, Delta, OpenAIProvider, TestProvider
 from .models import Generation, Message
-from .runs import MAX_OUTPUT_BYTES, Admission, estimate, persist_candidates
+from .runs import MAX_OUTPUT_BYTES, Admission, persist_candidates
 
 
 def frame(event: str, **data) -> bytes:
@@ -93,11 +95,14 @@ async def stream(admission: Admission) -> AsyncIterator[bytes]:
     async with AsyncExitStack() as resources:
         try:
             yield frame("start", **admission.payload())
+            if admission.pilot and not pilot_active():
+                yield frame("error", status="interrupted", code="generation_interrupted")
+                return
             if admission.selection.mode == "openai":
                 client = await resources.enter_async_context(
                     AsyncOpenAI(
                         api_key=settings.openai_api_key.get_secret_value(),
-                        base_url="https://api.openai.com/v1",
+                        base_url=OPENAI_BASE_URL,
                         timeout=settings.founder_timeout_seconds,
                         max_retries=0,
                     )
@@ -107,7 +112,9 @@ async def stream(admission: Admission) -> AsyncIterator[bytes]:
                 provider = TestProvider()
             events = provider.events(admission.prepared.request)
             resources.push_async_callback(events.aclose)
-            if await run_in_threadpool(checkpoint, admission.run_id, content):
+            if await run_in_threadpool(checkpoint, admission.run_id, content) and (
+                not admission.pilot or pilot_active()
+            ):
                 next_event = asyncio.ensure_future(anext(events, None))
             last_check = monotonic()
             while next_event:

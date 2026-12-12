@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..businesses import owned_business
 from ..config import settings
 from ..db import DB
+from ..release.pilot import pilot_active
 from ..research.models import Evidence, Hypothesis, Investigation, ProposalEvidence, Risk
 from ..security import CurrentUser, now
 from ..usage import daily_totals
@@ -49,6 +50,22 @@ def writable(business) -> None:
 def capability(business_id: UUID, db: DB, user: CurrentUser) -> dict:
     business = owned_business(db, user.id, business_id)
     selection = text_selection(settings)
+    if (
+        selection
+        and selection.mode == "openai"
+        and (business.demo_only or settings.release_environment == "staging")
+        and (
+            not business.demo_only
+            or business.id != settings.founder_pilot_business_id
+            or not pilot_active()
+            or db.scalar(
+                select(Generation.id)
+                .where(Generation.business_id == business.id, Generation.mode == "openai")
+                .limit(1)
+            )
+        )
+    ):
+        selection = None
     return {
         "text": selection.mode if selection else "disabled",
         "voice": "safety_blocked" if settings.founder_allow_external_voice else "disabled",

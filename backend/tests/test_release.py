@@ -308,10 +308,15 @@ def test_logout_all_requires_password_and_revokes_other_session(client, register
 
 
 def test_staging_pilot_admits_only_one_budgeted_demo_turn(client, register, monkeypatch):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
     from pydantic import SecretStr
 
     from eifounder.founder.contracts import TurnInput
     from eifounder.founder.runs import admit
+    from eifounder.founder.stream import stream
+    from eifounder.release.pilot import PILOT_QUESTION, maximum_reservation, pilot_active
     from eifounder.security import now
 
     email, _ = register(client)
@@ -323,38 +328,100 @@ def test_staging_pilot_admits_only_one_budgeted_demo_turn(client, register, monk
         chat_b = Conversation(business_id=project.id, title="Outro turno")
         db.add_all([chat_a, chat_b])
         db.flush()
-        identifiers = (owner.id, project.id, chat_a.id, chat_b.id)
+        owner_id, business_id, first_chat, second_chat = owner.id, project.id, chat_a.id, chat_b.id
     for key, value in {
         "release_environment": "staging",
+        "release_instance_id": "ci-fictional",
         "founder_text_provider": "openai",
         "founder_allow_external_text": True,
         "openai_api_key": SecretStr("test-contract-no-network"),
         "founder_pilot_instance": "ci-fictional",
-        "founder_pilot_business_id": identifiers[1],
+        "founder_pilot_business_id": business_id,
         "founder_pilot_request_id": request_id,
         "founder_pilot_expires_at": now() + timedelta(minutes=20),
-        "founder_pilot_max_microusd": 200,
-        "founder_price_model": "gpt-5-mini",
+        "founder_pilot_max_microusd": 100000,
+        "founder_text_model": "gpt-6.1-terra",
+        "founder_allowed_text_models": "gpt-6.1-terra",
+        "founder_price_model": "gpt-6.1-terra",
         "founder_price_date": now().date(),
-        "founder_input_price_microusd_per_million": 1000,
-        "founder_output_price_microusd_per_million": 1000,
+        "founder_input_price_microusd_per_million": 1000000,
+        "founder_output_price_microusd_per_million": 5000000,
+        "founder_context_limit": 16000,
+        "founder_output_tokens": 2000,
+        "founder_global_concurrency": 1,
+        "founder_account_concurrency": 1,
+        "founder_business_concurrency": 1,
         "founder_global_daily_budget_microusd": 10**9,
-        "founder_account_daily_budget_microusd": 2000,
-        "founder_business_daily_budget_microusd": 2000,
+        "founder_account_daily_budget_microusd": 100000,
+        "founder_business_daily_budget_microusd": 100000,
     }.items():
         monkeypatch.setattr(settings, key, value)
-    payload = TurnInput(request_id=request_id, content="Que hipótese devo revisar no piloto?")
-    with SessionLocal() as db:
-        owner, project = db.get(User, identifiers[0]), db.get(Business, identifiers[1])
-        chat_a, chat_b = [db.get(Conversation, identifier) for identifier in identifiers[2:]]
-        first = admit(db, project, chat_a, owner, payload)
-        run = db.get(Generation, first.run_id)
-        assert first.selection.mode == "openai" and 0 < run.reserved_microusd <= 200
-        assert admit(db, project, chat_a, owner, payload).prepared is None
-        with pytest.raises(HTTPException, match="intelligence_disabled"):
-            admit(db, project, chat_b, owner, payload)
+    payload = TurnInput(request_id=request_id, content=PILOT_QUESTION)
 
-    # The contract test stopped before streaming, so no provider activity took place.
+    def attempt(chat_id, turn=payload):
+        with SessionLocal() as db:
+            try:
+                return admit(
+                    db,
+                    db.get(Business, business_id),
+                    db.get(Conversation, chat_id),
+                    db.get(User, owner_id),
+                    turn,
+                )
+            except HTTPException as exc:
+                return exc.detail
+
+    assert pilot_active() and maximum_reservation() == 26000
+    for key, value in (
+        ("release_instance_id", "outro-ambiente"),
+        ("founder_pilot_expires_at", now() - timedelta(seconds=1)),
+        ("founder_pilot_expires_at", now() + timedelta(seconds=2)),
+        ("founder_global_concurrency", 2),
+        ("founder_pilot_max_microusd", 25000),
+        ("founder_pilot_max_microusd", 100001),
+        ("research_allow_external", True),
+        ("founder_allow_external_voice", True),
+    ):
+        with monkeypatch.context() as scope:
+            scope.setattr(settings, key, value)
+            assert attempt(first_chat) == "intelligence_disabled"
+    assert attempt(first_chat, TurnInput(request_id=request_id, content="Outra pergunta")) == (
+        "intelligence_disabled"
+    )
+
+    with ThreadPoolExecutor(2) as workers:
+        results = list(workers.map(attempt, (first_chat, second_chat)))
+    assert results.count("intelligence_disabled") == 1
+    first = next(result for result in results if not isinstance(result, str))
+    admitted_chat = first_chat if first is results[0] else second_chat
+    with SessionLocal() as db:
+        run = db.get(Generation, first.run_id)
+        assert run.reserved_microusd == 26000
+    assert first.selection.mode == "openai" and first.pilot
+    context = json.loads(first.prepared.request["input"][0]["content"])
+    assert context["planning"][0]["revenues"][0]["price"] == "80"
+    assert context["locale"] == "pt-BR"
+    assert not context["knowledge"] and not context["research"] and not context["recent_history"]
+
+    def blocked_client(**kwargs):
+        pytest.fail("The closed authorization must prevent a provider connection")
+
+    monkeypatch.setattr("eifounder.founder.stream.AsyncOpenAI", blocked_client)
+    with monkeypatch.context() as scope:
+        scope.setattr(settings, "founder_pilot_expires_at", now() - timedelta(seconds=1))
+
+        async def frames():
+            return [json.loads(frame) async for frame in stream(first)]
+
+        assert asyncio.run(frames())[-1]["event"] == "error"
+        assert attempt(admitted_chat).prepared is None
+    rotated = uuid4()
+    monkeypatch.setattr(settings, "founder_pilot_request_id", rotated)
+    assert attempt(first_chat, TurnInput(request_id=rotated, content=PILOT_QUESTION)) == (
+        "intelligence_disabled"
+    )
+    # The contract test stopped before opening a connection, with no provider charge.
     with SessionLocal.begin() as db:
         run = db.get(Generation, first.run_id)
-        run.mode, run.status, run.finished_at = "test", "interrupted", now()
+        assert run.status == "interrupted" and run.reserved_microusd == 26000
+        run.mode = "test"

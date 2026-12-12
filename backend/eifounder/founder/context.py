@@ -32,6 +32,7 @@ def prepare(
     *,
     omit_message_id: UUID | None = None,
     simulated: bool = False,
+    pilot: bool = False,
 ) -> PreparedContext | None:
     context = {
         "business": {
@@ -59,6 +60,24 @@ def prepare(
     minimum = size()
     if minimum > limit:
         return None
+    if pilot:
+        # This first case needs an actual scenario, but no conversation history or market material.
+        scenario = next(
+            (
+                item
+                for item in planning_context(db, business.id)
+                if item["type"] == "calculated_scenario"
+                and not item["premises_require_review"]
+                and any(line["price"] is not None for line in item["revenues"])
+            ),
+            None,
+        )
+        if scenario is None:
+            return None
+        context["planning"].append(scenario)
+        request = responses_request(model, context, output_limit)
+        bound = input_bound(request)
+        return PreparedContext(request, bound, {}) if bound <= limit else None
     records = db.scalars(
         select(Knowledge)
         .where(Knowledge.business_id == business.id, or_(Knowledge.simulated.is_(False), simulated))

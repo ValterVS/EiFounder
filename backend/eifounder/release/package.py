@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, ValidationError
 
 VERSION = "1.0.0"
 FORMAT = 1
@@ -72,7 +72,36 @@ RECORD_DOMAINS = {
     "knowledge": "knowledge",
     "scenario": "finance",
 }
-Value = str | int | bool | None
+Value = StrictStr | StrictInt | StrictBool | None
+BOOL_FIELDS = {"archived", "source_review", "price_source_review", "needs_review"}
+NULLABLE_FIELDS = {
+    "source_text",
+    "url",
+    "website",
+    "publisher",
+    "published_on",
+    "accessed_on",
+    "observed_on",
+    "reviewed_on",
+    "due_on",
+    "responsible",
+}
+REQUIRED_RELATIONS = {
+    "persona": {"segment": "segment"},
+    "source": {"investigation": "study"},
+    "evidence": {"investigation": "study"},
+    "hypothesis": {"knowledge": "knowledge"},
+    "experiment": {"hypothesis": "hypothesis"},
+    "risk": {"knowledge": "knowledge"},
+}
+NAMED_TARGETS = {
+    "investigation": "study",
+    "previous": "study",
+    "decision": "knowledge",
+    "parent": "item",
+    "price_source": "section",
+    "prerequisite": "task",
+}
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
@@ -132,6 +161,7 @@ def schema() -> dict:
         "domain_file": DomainFile.model_json_schema(),
         "fields_by_kind": {kind: fields.split() for kind, fields in FIELDS.items()},
         "domain_by_kind": RECORD_DOMAINS,
+        "required_relations": REQUIRED_RELATIONS,
         "financial_assumptions": {
             "monthly-decimal-v1": financial_schema(),
         },
@@ -201,6 +231,7 @@ def validate(data: bytes) -> Manifest:
                 ):
                     raise ValueError("Invalid record fields, type, or duplicated identifier")
                 index[record.id] = record
+                verify_values(record)
                 verify_financial(record)
         profile = index.get(info.business_id)
         if not profile or profile.kind != "business" or profile.fields["currency"] != info.currency:
@@ -208,7 +239,15 @@ def validate(data: bytes) -> Manifest:
         if sum(record.kind == "business" for record in index.values()) != 1:
             raise ValueError("Expected one profile")
         for record in index.values():
+            required = REQUIRED_RELATIONS.get(record.kind, {})
+            if any(
+                sum(r.relation == relation and r.kind == kind for r in record.references) != 1
+                for relation, kind in required.items()
+            ):
+                raise ValueError("Required reference missing or duplicated")
             for ref in record.references:
+                if ref.kind != NAMED_TARGETS.get(ref.relation, ref.relation):
+                    raise ValueError("Reference relation and target type disagree")
                 domain = RECORD_DOMAINS.get(ref.kind)
                 if not domain:
                     raise ValueError("Unknown reference kind")
@@ -230,7 +269,56 @@ def validate(data: bytes) -> Manifest:
                         raise ValueError("Invalid historical reference")
                 elif ref.version is not None and target.version != ref.version:
                     raise ValueError("Reference revision mismatch")
+        verify_dependencies(index)
     return info
+
+
+def verify_values(record: Record):
+    for key, value in record.fields.items():
+        if key in BOOL_FIELDS:
+            expected = bool
+        elif key == "position":
+            expected = int
+        else:
+            expected = str
+        if type(value) is not expected and not (
+            value is None
+            and (key in NULLABLE_FIELDS or (key == "title" and record.kind == "source"))
+        ):
+            raise ValueError("Unexpected field type")
+    if record.kind == "evidence" and (
+        record.fields["stance"] not in {"supports", "challenges", "context"}
+        or record.fields["review"] not in {"pending", "accepted", "rejected"}
+    ):
+        raise ValueError("Invalid evidence classification")
+
+
+def verify_dependencies(index):
+    task_edges = {
+        identifier: {
+            ref.id
+            for ref in record.references
+            if ref.relation == "prerequisite" and ref.status == "included"
+        }
+        for identifier, record in index.items()
+        if record.kind == "task"
+    }
+    # A package may contain a large graph. Use an iterative walk.
+    visited = set()
+    visiting = set()
+    for root in task_edges:
+        stack = [(root, False)]
+        while stack:
+            task, leaving = stack.pop()
+            if leaving:
+                visiting.remove(task)
+                visited.add(task)
+            elif task not in visited:
+                if task in visiting:
+                    raise ValueError("Cyclic roadmap dependency")
+                visiting.add(task)
+                stack.append((task, True))
+                stack.extend((dependency, False) for dependency in task_edges[task])
 
 
 def verify_financial(record: Record):

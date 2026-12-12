@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BeforeValidator, Field, StringConstraints, model_validator
 
-from ..contracts import Input
+from ..inputs import Input
 
 ENGINE = "monthly-decimal-v1"
 ZERO = Decimal("0")

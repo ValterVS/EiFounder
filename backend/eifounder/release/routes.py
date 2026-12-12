@@ -279,6 +279,12 @@ def document_export(
             and "".join(part.text for part in content[0].spans) == title
         ):
             content.pop(0)
+        if (
+            content
+            and content[0].kind == "body"
+            and "".join(part.text for part in content[0].spans) == business.name
+        ):
+            content.pop(0)
         items = [*prefix, *content, *references]
         rendered = (
             pdf(title, items, "Página" if view["locale"] == "pt-BR" else "Page")

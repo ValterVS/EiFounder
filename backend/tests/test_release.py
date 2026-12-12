@@ -305,3 +305,56 @@ def test_logout_all_requires_password_and_revokes_other_session(client, register
         assert client.post(endpoint, json={"password": PASSWORD}).status_code == 204
         assert client.get("/api/v1/auth/me").status_code == 401
         assert second.get("/api/v1/auth/me").status_code == 401
+
+
+def test_staging_pilot_admits_only_one_budgeted_demo_turn(client, register, monkeypatch):
+    from pydantic import SecretStr
+
+    from eifounder.founder.contracts import TurnInput
+    from eifounder.founder.runs import admit
+    from eifounder.security import now
+
+    email, _ = register(client)
+    request_id = uuid4()
+    with SessionLocal.begin() as db:
+        owner = db.scalar(select(User).where(User.email == email))
+        project = seed(db, owner)
+        chat_a = Conversation(business_id=project.id, title="Piloto")
+        chat_b = Conversation(business_id=project.id, title="Outro turno")
+        db.add_all([chat_a, chat_b])
+        db.flush()
+        identifiers = (owner.id, project.id, chat_a.id, chat_b.id)
+    for key, value in {
+        "release_environment": "staging",
+        "founder_text_provider": "openai",
+        "founder_allow_external_text": True,
+        "openai_api_key": SecretStr("test-contract-no-network"),
+        "founder_pilot_instance": "ci-fictional",
+        "founder_pilot_business_id": identifiers[1],
+        "founder_pilot_request_id": request_id,
+        "founder_pilot_expires_at": now() + timedelta(minutes=20),
+        "founder_pilot_max_microusd": 200,
+        "founder_price_model": "gpt-5-mini",
+        "founder_price_date": now().date(),
+        "founder_input_price_microusd_per_million": 1000,
+        "founder_output_price_microusd_per_million": 1000,
+        "founder_global_daily_budget_microusd": 10**9,
+        "founder_account_daily_budget_microusd": 2000,
+        "founder_business_daily_budget_microusd": 2000,
+    }.items():
+        monkeypatch.setattr(settings, key, value)
+    payload = TurnInput(request_id=request_id, content="Que hipótese devo revisar no piloto?")
+    with SessionLocal() as db:
+        owner, project = db.get(User, identifiers[0]), db.get(Business, identifiers[1])
+        chat_a, chat_b = [db.get(Conversation, identifier) for identifier in identifiers[2:]]
+        first = admit(db, project, chat_a, owner, payload)
+        run = db.get(Generation, first.run_id)
+        assert first.selection.mode == "openai" and 0 < run.reserved_microusd <= 200
+        assert admit(db, project, chat_a, owner, payload).prepared is None
+        with pytest.raises(HTTPException, match="intelligence_disabled"):
+            admit(db, project, chat_b, owner, payload)
+
+    # The contract test stopped before streaming, so no provider activity took place.
+    with SessionLocal.begin() as db:
+        run = db.get(Generation, first.run_id)
+        run.mode, run.status, run.finished_at = "test", "interrupted", now()

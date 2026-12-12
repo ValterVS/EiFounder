@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/contracts";
 const copy = {
   "pt-BR": {
     working: "Gerando arquivo…", ready: "Arquivo pronto para download.",
-    failed: "Não foi possível gerar o arquivo.", wait: "Aguarde antes de gerar outro arquivo.",
+    failed: "Não foi possível gerar o arquivo.", limit: "O conteúdo excede o limite da exportação.", wait: "Aguarde antes de gerar outro arquivo.",
     stale: "A fonte mudou durante a preparação. Atualize a página e revise a versão selecionada.",
     simulated: "Este documento contém material simulado. Componha uma nova versão com fontes reais.",
     heading: "Founder Project Package", intro: "Selecione quais dados incluir. O perfil do negócio é obrigatório.",
@@ -17,7 +17,7 @@ const copy = {
   },
   en: {
     working: "Generating file…", ready: "File ready to download.",
-    failed: "The file could not be generated.", wait: "Wait before generating another file.",
+    failed: "The file could not be generated.", limit: "The content exceeds the export limit.", wait: "Wait before generating another file.",
     stale: "A source changed while preparing the export. Refresh and review the selected version.",
     simulated: "This document contains simulated material. Compose a new version using real sources.",
     heading: "Founder Project Package", intro: "Choose what to include. The business profile is required.",
@@ -45,7 +45,7 @@ export function DownloadButton({ locale, path, data, children, disabled, filenam
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         setFailure(true);
-        setMessage(response.status === 429 ? t.wait : error.detail === "export_acknowledge_stale"
+        setMessage(response.status === 429 ? t.wait : response.status === 413 ? t.limit : error.detail === "export_acknowledge_stale"
           ? t.stale : error.detail === "export_simulated_content" ? t.simulated : t.failed);
         return;
       }

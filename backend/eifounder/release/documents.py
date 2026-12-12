@@ -298,9 +298,14 @@ def docx(title: str, items: list[Block], locale: str) -> bytes:
                 if heading
                 else document.add_paragraph()
             )
+            spans = item.spans
             if item.kind == "list":
-                paragraph.paragraph_format.left_indent = Mm(5)
-            docx_spans(paragraph, item.spans)
+                if spans[0].text.strip() == "•":
+                    paragraph.style = document.styles["List Bullet"]
+                    spans = spans[1:]
+                else:
+                    paragraph.paragraph_format.left_indent = Mm(5)
+            docx_spans(paragraph, spans)
     output = BytesIO()
     document.save(output)
     return output.getvalue()

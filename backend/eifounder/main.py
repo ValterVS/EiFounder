@@ -8,6 +8,8 @@ from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import auth, businesses
+from .builder.documents import router as documents_router
+from .builder.routes import router as builder_router
 from .db import DB
 from .founder.routes import router as founder_router
 from .research.routes import router as research_router
@@ -101,6 +103,8 @@ app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(founder_router, prefix="/api/v1")
 app.include_router(research_router, prefix="/api/v1")
 app.include_router(validation_router, prefix="/api/v1")
+app.include_router(builder_router, prefix="/api/v1")
+app.include_router(documents_router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)

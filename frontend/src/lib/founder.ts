@@ -1,8 +1,8 @@
 import { RequestError } from "./browser";
 
 export type Topic = "problem" | "audience" | "value" | "objective" | "resource" |
-  "constraint" | "hypothesis" | "decision" | "risk" | "question";
-export type Nature = "declared" | "inference" | "suggestion" | "unvalidated" | "decision" | "unknown";
+  "constraint" | "hypothesis" | "decision" | "risk" | "question" | "opportunity";
+export type Nature = "declared" | "inference" | "suggestion" | "unvalidated" | "decision" | "unknown" | "external" | "calculation" | "estimate";
 export type RunStatus = "running" | "completed" | "failed" | "interrupted";
 export type Conversation = { id: string; title: string; created_at: string; updated_at: string };
 export type Message = {
@@ -12,11 +12,11 @@ export type Message = {
 export type KnowledgeFields = { topic: Topic; nature: Nature; title: string; content: string };
 export type Proposal = KnowledgeFields & {
   id: string; status: "pending" | "accepted" | "rejected"; source_message_id: string;
-  target_id: string | null; target_version: number | null; result_id: string | null;
+  target_id: string | null; target_version: number | null; result_id: string | null; evidence_ids?: string[];
 };
 export type Knowledge = KnowledgeFields & {
   id: string; version: number; origin: "user_declared" | "user_edited" | "model_proposed";
-  needs_review: boolean; source_message_id: string; source_conversation_id: string;
+  needs_review: boolean; source_message_id: string | null; source_conversation_id: string | null;
 };
 export type History = { messages: Message[]; proposals: Proposal[]; has_previous: boolean };
 export type Capability = {

@@ -10,6 +10,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import auth, businesses
 from .db import DB
 from .founder.routes import router as founder_router
+from .research.routes import router as research_router
+from .research.validation import router as validation_router
 
 MAX_BODY_BYTES = 16 * 1024
 logger = logging.getLogger("eifounder")
@@ -97,6 +99,8 @@ app.add_middleware(RequestPolicy)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(businesses.router, prefix="/api/v1")
 app.include_router(founder_router, prefix="/api/v1")
+app.include_router(research_router, prefix="/api/v1")
+app.include_router(validation_router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)

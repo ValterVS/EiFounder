@@ -1,10 +1,11 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from ..models import Business
+from ..research.context import context_items
 from .engine import input_bound, responses_request
 from .models import Knowledge, Message, Nature
 
@@ -15,6 +16,7 @@ class PreparedContext:
     input_tokens_bound: int
     # Capture only records actually provided to the model, with their observed versions.
     knowledge: dict[UUID, tuple[int, str, str]]
+    evidence: set[UUID] = field(default_factory=set)
 
 
 def prepare(
@@ -39,6 +41,7 @@ def prepare(
         "locale": locale,
         "current_message": current_text,
         "knowledge": [],
+        "research": [],
         "recent_history": [],
     }
 
@@ -82,6 +85,15 @@ def prepare(
             context["knowledge"].pop()
             continue
         included[record.id] = (record.version, record.topic, record.nature)
+    evidence = set()
+    research_budget = size() + (limit - size()) // 2
+    for item in context_items(db, business.id):
+        context["research"].append(item)
+        if size() > research_budget:
+            context["research"].pop()
+            continue
+        if item["type"] == "reviewed_evidence":
+            evidence.add(UUID(item["id"]))
     recent = select(Message).where(
         Message.conversation_id == conversation_id, Message.status == "completed"
     )
@@ -93,4 +105,4 @@ def prepare(
             context["recent_history"].pop(0)
             break
     request = responses_request(model, context, output_limit)
-    return PreparedContext(request, input_bound(request), included)
+    return PreparedContext(request, input_bound(request), included, evidence)

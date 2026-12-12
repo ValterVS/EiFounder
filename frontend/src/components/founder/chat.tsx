@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUp, Pencil, Plus, Square } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { mutate } from "@/lib/browser";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/founder";
 import { founderError, founderMessages } from "@/lib/founder-messages";
 import { errorCode } from "../preferences";
+import { researchCopy } from "../research/copy";
 import { FounderMarkdown } from "./markdown";
 import { KnowledgePanel, ProposalReview, UsagePanel } from "./review";
 
@@ -21,7 +23,7 @@ type LiveTurn = {
   response: string; replayed: boolean;
 };
 
-function ChatMessage({ message, locale }: { message: Pick<Message, "id" | "role" | "status" | "content">; locale: Locale }) {
+function ChatMessage({ message, locale, researchPath }: { message: Pick<Message, "id" | "role" | "status" | "content">; locale: Locale; researchPath?: string }) {
   const t = founderMessages[locale];
   return <article id={`message-${message.id}`} className={`founder-message founder-${message.role}`}>
     <header>
@@ -30,11 +32,14 @@ function ChatMessage({ message, locale }: { message: Pick<Message, "id" | "role"
     </header>
     {message.role === "assistant" ? <FounderMarkdown content={message.content} />
       : <p className="founder-plain">{message.content}</p>}
+    {researchPath && message.status === "completed" && <Link className="text-button" href={`${researchPath}?message=${message.id}`}>
+      {researchCopy[locale].investigate}
+    </Link>}
   </article>;
 }
 
-export function FounderChat({ businessId, locale, initialConversationId }: {
-  businessId: string; locale: Locale; initialConversationId?: string;
+export function FounderChat({ businessId, locale, initialConversationId, initialPrompt }: {
+  businessId: string; locale: Locale; initialConversationId?: string; initialPrompt?: string;
 }) {
   const t = founderMessages[locale];
   const path = `/businesses/${businessId}/founder`;
@@ -45,7 +50,7 @@ export function FounderChat({ businessId, locale, initialConversationId }: {
   const [history, setHistory] = useState(emptyHistory);
   const [knowledge, setKnowledge] = useState<Knowledge[]>([]);
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialPrompt ?? "");
   const [busy, setBusy] = useState(false);
   const [changeBusy, setChangeBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -121,7 +126,7 @@ export function FounderChat({ businessId, locale, initialConversationId }: {
     setFailure("");
     setHistory(emptyHistory);
     setLive(undefined);
-    setDraft("");
+    setDraft(initialPrompt ?? "");
     setEditing(false);
     uncertain.current = null;
     stick.current = true;
@@ -305,7 +310,7 @@ export function FounderChat({ businessId, locale, initialConversationId }: {
             stick.current = target.scrollHeight - target.scrollTop - target.clientHeight < 48;
           }}>
           {history.messages.length === 0 && !live && <p className="founder-empty">{t.noMessages}</p>}
-          {history.messages.map((message) => <ChatMessage key={message.id} message={message} locale={locale} />)}
+          {history.messages.map((message) => <ChatMessage key={message.id} message={message} locale={locale} researchPath={`/app/businesses/${businessId}/market`} />)}
           {live && !live.replayed && <>
             {live.prompt && <ChatMessage locale={locale} message={{
               id: live.userId, role: "user", content: live.prompt, status: "completed",
@@ -335,7 +340,7 @@ export function FounderChat({ businessId, locale, initialConversationId }: {
         {history.proposals.length > 0 && <section className="founder-proposals" aria-label={t.proposals}>
           <h3>{t.proposals}</h3>
           {history.proposals.map((item) => <ProposalReview key={item.id} item={item} locale={locale}
-            path={path} disabled={capability.archived} reviewed={(updated) => void reviewed(updated)} />)}
+            path={path} researchPath={`/app/businesses/${businessId}/market`} disabled={capability.archived} reviewed={(updated) => void reviewed(updated)} />)}
         </section>}
       </>}
     </div>

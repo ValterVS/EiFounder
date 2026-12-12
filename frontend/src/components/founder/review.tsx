@@ -8,9 +8,10 @@ import type { Locale } from "@/lib/contracts";
 import { type Knowledge, type KnowledgeFields, type Proposal, type Usage } from "@/lib/founder";
 import { founderError, founderMessages } from "@/lib/founder-messages";
 import { errorCode } from "../preferences";
+import { researchCopy } from "../research/copy";
 
-export function ProposalReview({ item, locale, path, disabled, reviewed }: {
-  item: Proposal; locale: Locale; path: string; disabled: boolean;
+export function ProposalReview({ item, locale, path, researchPath, disabled, reviewed }: {
+  item: Proposal; locale: Locale; path: string; researchPath?: string; disabled: boolean;
   reviewed: (proposal: Proposal) => void;
 }) {
   const t = founderMessages[locale];
@@ -48,6 +49,11 @@ export function ProposalReview({ item, locale, path, disabled, reviewed }: {
     <p className="field-hint">
       {item.target_id ? t.updatedProposal : t.newProposal} · <a href={`#message-${item.source_message_id}`}>{t.proposalOrigin}</a>
     </p>
+    {!!item.evidence_ids?.length && researchPath && <ul className="research-references">
+      {item.evidence_ids.map((id, index) => <li key={id}><Link href={`${researchPath}?evidence=${id}#research-evidence-${id}`}>
+        {researchCopy[locale].evidence} {index + 1}
+      </Link></li>)}
+    </ul>}
     {item.status !== "pending" ? <p className="founder-review-status">{t[item.status]}</p> :
       !disabled && (editing ? <form className="fields" onSubmit={acceptEdited} method="post">
         <label className="field">{t.fields.title}<input name="title" required maxLength={120} defaultValue={item.title} /></label>
@@ -77,10 +83,10 @@ export function KnowledgePanel({ items, locale, conversationPath }: {
         <h4>{item.title}</h4>
         <p className="founder-plain">{item.content}</p>
         <p className="field-hint">
-          {t.origins[item.origin]} · {t.version} {item.version} ·{" "}
-          <Link href={`${conversationPath}?conversation=${item.source_conversation_id}#message-${item.source_message_id}`}>
+          {t.origins[item.origin]} · {t.version} {item.version}
+          {item.source_conversation_id && item.source_message_id && <> · <Link href={`${conversationPath}?conversation=${item.source_conversation_id}#message-${item.source_message_id}`}>
             {t.recordOrigin}
-          </Link>
+          </Link></>}
         </p>
         {item.needs_review && <p className="notice">{t.review}</p>}
       </li>)}</ul>}

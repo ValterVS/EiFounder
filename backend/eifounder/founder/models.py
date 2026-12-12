@@ -34,9 +34,13 @@ class Topic(StrEnum):
     DECISION = "decision"
     RISK = "risk"
     QUESTION = "question"
+    OPPORTUNITY = "opportunity"
 
 
 class Nature(StrEnum):
+    EXTERNAL = "external"
+    CALCULATION = "calculation"
+    ESTIMATE = "estimate"
     DECLARED = "declared"
     INFERENCE = "inference"
     SUGGESTION = "suggestion"
@@ -207,8 +211,8 @@ class KnowledgeVersion(Base):
         ForeignKey("founder_knowledge.id", ondelete="CASCADE"), primary_key=True
     )
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
-    proposal_id: Mapped[UUID] = mapped_column(ForeignKey("founder_proposals.id"), index=True)
-    source_message_id: Mapped[UUID] = mapped_column(ForeignKey("founder_messages.id"))
+    proposal_id: Mapped[UUID | None] = mapped_column(ForeignKey("founder_proposals.id"), index=True)
+    source_message_id: Mapped[UUID | None] = mapped_column(ForeignKey("founder_messages.id"))
     topic: Mapped[str] = mapped_column(enum_column(Topic, "founder_version_topic"))
     nature: Mapped[str] = mapped_column(enum_column(Nature, "founder_version_nature"))
     title: Mapped[str] = mapped_column(String(120))

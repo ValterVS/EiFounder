@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     session_hours: int = Field(default=168, ge=1, le=720)
 
+    research_allow_test_provider: bool = False
+    research_allow_external: bool = False
+    research_timeout_seconds: int = Field(default=25, ge=2, le=60)
+    research_max_tool_calls: int = Field(default=1, ge=1, le=3)
+    research_max_queries: int = Field(default=3, ge=1, le=8)
+    research_output_tokens: int = Field(default=1200, ge=300, le=2500)
+
     founder_text_provider: Literal["disabled", "openai", "test"] = "disabled"
     founder_allow_test_provider: bool = False
     founder_allow_external_text: bool = False

@@ -62,6 +62,7 @@ class ProposalFields(Input):
 class Candidate(ProposalFields):
     target_id: UUID | None
     decision_id: UUID | None
+    evidence_ids: list[UUID] = Field(default_factory=list, max_length=8)
 
 
 class Candidates(Input):
@@ -80,6 +81,7 @@ class Review(Input):
 
 
 class ProposalInfo(Output):
+    evidence_ids: list[UUID] = Field(default_factory=list)
     id: UUID
     topic: Topic
     nature: Nature
@@ -102,8 +104,8 @@ class KnowledgeInfo(Output):
     origin: str
     needs_review: bool
     decision_id: UUID | None
-    source_message_id: UUID
-    source_conversation_id: UUID
+    source_message_id: UUID | None
+    source_conversation_id: UUID | None
     updated_at: datetime
 
 

@@ -71,6 +71,8 @@ jobs:
           PLAYWRIGHT_FOUNDER_TEST_MODE: "1"
           FOUNDER_TEXT_PROVIDER: test
           FOUNDER_ALLOW_TEST_PROVIDER: "true"
+          PLAYWRIGHT_RESEARCH_TEST_MODE: "1"
+          RESEARCH_ALLOW_TEST_PROVIDER: "true"
           PLAYWRIGHT_CAPTURE_DIR: test-results/captures
         run: npm run e2e
       - name: Browser results

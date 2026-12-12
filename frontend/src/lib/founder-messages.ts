@@ -20,10 +20,11 @@ const pt = {
   topic: {
     problem: "Problema", audience: "Público-alvo", value: "Proposta de valor", objective: "Objetivos",
     resource: "Recursos", constraint: "Restrições", hypothesis: "Hipótese", decision: "Decisão",
-    risk: "Risco", question: "Questão pendente",
+    risk: "Risco", question: "Questão pendente", opportunity: "Oportunidade",
   } satisfies Record<Topic, string>,
   nature: {
     declared: "Declarada pelo usuário", inference: "Inferência da IA", suggestion: "Sugestão da IA",
+    external: "Evidência externa", calculation: "Cálculo", estimate: "Estimativa",
     unvalidated: "Hipótese não validada", decision: "Decisão", unknown: "Informação desconhecida",
   } satisfies Record<Nature, string>,
   origins: { user_declared: "Declaração do usuário", user_edited: "Editada pelo usuário",
@@ -81,10 +82,11 @@ const en: typeof pt = {
   topic: {
     problem: "Problem", audience: "Audience", value: "Value proposition", objective: "Objectives",
     resource: "Resources", constraint: "Constraints", hypothesis: "Hypothesis", decision: "Decision",
-    risk: "Risk", question: "Open question",
+    risk: "Risk", question: "Open question", opportunity: "Opportunity",
   },
   nature: {
     declared: "Stated by the user", inference: "AI inference", suggestion: "AI suggestion",
+    external: "External evidence", calculation: "Calculation", estimate: "Estimate",
     unvalidated: "Unvalidated hypothesis", decision: "Decision", unknown: "Unknown information",
   },
   origins: { user_declared: "User statement", user_edited: "Edited by the user",

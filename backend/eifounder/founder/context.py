@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from ..builder.context import planning_context
 from ..models import Business
 from ..research.context import context_items
 from .engine import input_bound, responses_request
@@ -42,6 +43,7 @@ def prepare(
         "current_message": current_text,
         "knowledge": [],
         "research": [],
+        "planning": [],
         "recent_history": [],
     }
 
@@ -94,6 +96,11 @@ def prepare(
             continue
         if item["type"] == "reviewed_evidence":
             evidence.add(UUID(item["id"]))
+    planning_budget = size() + (limit - size()) // 2
+    for item in planning_context(db, business.id):
+        context["planning"].append(item)
+        if size() > planning_budget:
+            context["planning"].pop()
     recent = select(Message).where(
         Message.conversation_id == conversation_id, Message.status == "completed"
     )

@@ -58,6 +58,8 @@ class AuthAttempt(Base):
 
 class Business(Base):
     __tablename__ = "businesses"
+
+    currency: Mapped[str] = mapped_column(String(3), default="BRL", server_default="BRL")
     __table_args__ = (
         CheckConstraint("journey in ('idea', 'discovery', 'existing')", name="business_journey"),
         CheckConstraint("length(btrim(name)) > 0", name="business_name"),

@@ -85,7 +85,7 @@ def charge_attempt(db: DB, email: str, purpose: str) -> None:
     # Persist quotas across API restarts and serialize concurrent increments in PostgreSQL.
     db.execute(delete(AuthAttempt).where(AuthAttempt.expires_at <= timestamp))
     limited = False
-    for key, limit in (("global", 300), (f"{purpose}:{email}", 8)):
+    for key, limit in ((f"global:{purpose}", 300), (f"{purpose}:{email}", 8)):
         bucket = digest(key)
         statement = insert(AuthAttempt).values(
             bucket=bucket, count=1, expires_at=timestamp + timedelta(minutes=15)

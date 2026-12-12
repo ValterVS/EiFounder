@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/contracts";
 import { loadFounder } from "@/lib/founder";
 import { errorCode } from "../preferences";
 import { label } from "./copy";
+import { DownloadButton } from "./downloads";
 import { BuilderAlert, BuilderForm, collect, Controls, field, ref, select, type Field, type Values } from "./forms";
 
 type Money = string | null;
@@ -26,7 +27,7 @@ type Assumptions = {
 };
 type Scenario = {
   id: string; version: number; current_version: number; currency: string; price_source_review: boolean;
-  assumptions: Assumptions; projection: Projection;
+  assumptions: Assumptions; projection: Projection | null; engine: string;
 };
 type PriceSource = { id: string; key: string; version: number };
 type FinanceData = { currency: string; archived: boolean; scenarios: Scenario[]; price_sources: PriceSource[] };
@@ -181,7 +182,14 @@ export function FinanceWorkspace({ businessId, locale }: { businessId: string; l
           onClick={() => void oldVersion(selected, selected.current_version)}>{t("current")}</button>}
       </div>
       {selected.price_source_review && <p className="notice">{t("stale")}</p>}
-      <ProjectionView scenario={selected} locale={locale} />
+      {selected.projection ? <>
+        <DownloadButton key={`${selected.id}:${selected.version}`} locale={locale}
+          path={`/businesses/${businessId}/release/scenarios/${selected.id}/csv`}
+          data={{ version: selected.version }} filename="eifounder-finance.csv">
+          {locale === "pt-BR" ? "Baixar CSV" : "Download CSV"}
+        </DownloadButton>
+        <ProjectionView scenario={selected} project={selected.projection} locale={locale} />
+      </> : <p className="notice">{t("engine_unavailable")} · {selected.engine}</p>}
     </>}
     {data.scenarios.length > 1 && <Comparison scenarios={data.scenarios} locale={locale} />}
   </div>;
@@ -266,9 +274,8 @@ function payback(locale: Locale, projection: Projection) {
     : `${label(locale, "month")} ${projection.payback_month}`;
 }
 
-function ProjectionView({ scenario, locale }: { scenario: Scenario; locale: Locale }) {
+function ProjectionView({ scenario, project, locale }: { scenario: Scenario; project: Projection; locale: Locale }) {
   const t = (key: string) => label(locale, key);
-  const project = scenario.projection;
   const format = (value: Money) => money(locale, scenario.currency, value);
   return <section className="builder-stack">
     <dl className="builder-values">
@@ -298,9 +305,9 @@ function ProjectionView({ scenario, locale }: { scenario: Scenario; locale: Loca
 
 function Comparison({ scenarios, locale }: { scenarios: Scenario[]; locale: Locale }) {
   const t = (key: string) => label(locale, key);
-  const rows = scenarios.map((scenario) => ({ scenario, last: scenario.projection.months.at(-1)! }));
+  const rows = scenarios.map((scenario) => ({ scenario, last: scenario.projection?.months.at(-1) }));
   // Binary floating point is used only to scale the decorative bar widths.
-  const scale = Math.max(...rows.map(({ last }) => Math.abs(Number(last.cumulative))), 1);
+  const scale = Math.max(...rows.map(({ last }) => Math.abs(Number(last?.cumulative ?? 0))), 1);
   return <section className="builder-stack">
     <h3>{t("compare")}</h3>
     <div className="research-table" tabIndex={0} role="region" aria-label={t("compare")}>
@@ -310,20 +317,20 @@ function Comparison({ scenarios, locale }: { scenarios: Scenario[]; locale: Loca
           <th scope="col">{t("cumulative")}</th><th scope="col">{t("required_capital")}</th>
           <th scope="col">{t("payback")}</th></tr></thead>
         <tbody>{rows.map(({ scenario, last }) => <tr key={scenario.id}>
-          <th scope="row">{scenario.assumptions.title}</th><td>{last.month}</td>
-          <td>{money(locale, scenario.currency, last.cumulative)}</td>
-          <td>{money(locale, scenario.currency, scenario.projection.required_capital)}</td>
-          <td>{payback(locale, scenario.projection)}</td>
+          <th scope="row">{scenario.assumptions.title}</th><td>{scenario.assumptions.horizon}</td>
+          <td>{money(locale, scenario.currency, last?.cumulative ?? null)}</td>
+          <td>{money(locale, scenario.currency, scenario.projection?.required_capital ?? null)}</td>
+          <td>{scenario.projection ? payback(locale, scenario.projection) : t("engine_unavailable")}</td>
         </tr>)}</tbody>
       </table>
     </div>
-    {rows.some(({ last }) => last.cumulative !== null) && <figure className="builder-comparison">
+    {rows.some(({ last }) => last?.cumulative != null) && <figure className="builder-comparison">
       <figcaption>{t("cumulative")}</figcaption>
       <ul>{rows.map(({ scenario, last }) => <li key={scenario.id}>
-        <div><strong>{scenario.assumptions.title}</strong><span>{money(locale, scenario.currency, last.cumulative)}</span></div>
-        {last.cumulative !== null && <span aria-hidden="true" className="builder-bar"
+        <div><strong>{scenario.assumptions.title}</strong><span>{money(locale, scenario.currency, last?.cumulative ?? null)}</span></div>
+        {last?.cumulative != null && <span aria-hidden="true" className="builder-bar"
           data-negative={last.cumulative.startsWith("-")}
-          style={{ width: `${100 * Math.abs(Number(last.cumulative)) / scale}%` }} />}
+          style={{ width: `${100 * Math.abs(Number(last?.cumulative ?? 0)) / scale}%` }} />}
       </li>)}</ul>
     </figure>}
   </section>;

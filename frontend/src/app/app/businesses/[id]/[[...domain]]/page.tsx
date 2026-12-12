@@ -51,6 +51,8 @@ export default async function WorkspacePage({ params, searchParams }: {
       <header className="workspace-heading">
         <span className="workspace-journey">{t.journeys[business.journey].short}</span>
         <h1>{business.name}</h1>
+        {business.demo_only && <p className="notice">{locale === "pt-BR" ?
+          "Demonstração com dados inteiramente fictícios." : "Demonstration with entirely fictional data."}</p>}
         <p className="field-hint">{t.updated} <time dateTime={business.updated_at}>
           {formatDate(business.updated_at, locale)}
         </time></p>

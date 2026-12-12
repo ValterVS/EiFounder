@@ -12,6 +12,7 @@ from .builder.documents import router as documents_router
 from .builder.routes import router as builder_router
 from .db import DB
 from .founder.routes import router as founder_router
+from .release.routes import router as release_router
 from .research.routes import router as research_router
 from .research.validation import router as validation_router
 
@@ -105,6 +106,7 @@ app.include_router(research_router, prefix="/api/v1")
 app.include_router(validation_router, prefix="/api/v1")
 app.include_router(builder_router, prefix="/api/v1")
 app.include_router(documents_router, prefix="/api/v1")
+app.include_router(release_router, prefix="/api/v1")
 
 
 @app.exception_handler(RequestValidationError)

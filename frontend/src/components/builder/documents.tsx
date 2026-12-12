@@ -9,6 +9,7 @@ import { loadFounder } from "@/lib/founder";
 import { FounderMarkdown } from "../founder/markdown";
 import { errorCode } from "../preferences";
 import { label } from "./copy";
+import { DownloadButton, PackageDownload } from "./downloads";
 import { BuilderAlert, BuilderForm, field } from "./forms";
 
 const kinds = ["executive", "business", "research", "financial", "brand", "product", "mvp", "launch"] as const;
@@ -47,6 +48,7 @@ export function Documents({ businessId, locale }: { businessId: string; locale: 
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [acknowledged, setAcknowledged] = useState("");
   const present = listing?.documents.find((item) => item.kind === kind);
 
   useEffect(() => {
@@ -102,6 +104,8 @@ export function Documents({ businessId, locale }: { businessId: string; locale: 
   </> : <p className="field-hint" role="status">{t("loading")}</p>;
 
   const shown = doc?.kind === kind ? doc : undefined;
+  const needsReview = shown && (shown.stale || shown.version !== shown.current_version);
+  const versionKey = shown ? `${shown.id}:${shown.version}` : "";
   return <div className="builder-stack">
     <label className="field">{t("documents")}
       <select value={kind} onChange={(event) => {
@@ -132,6 +136,22 @@ export function Documents({ businessId, locale }: { businessId: string; locale: 
           onClick={() => void viewVersion(shown.current_version)}>{t("current")}</button>}
       </div>
       {shown.stale && <p className="notice">{t("stale")}</p>}
+      {!editing && <>
+        {needsReview && <label className="research-consent">
+          <input type="checkbox" checked={acknowledged === versionKey}
+            onChange={(event) => setAcknowledged(event.target.checked ? versionKey : "")} />
+          {locale === "pt-BR" ? "Exportar a versão histórica ou desatualizada que estou vendo."
+            : "Export the historical or outdated version shown."}
+        </label>}
+        <div className="founder-buttons">
+          {(["pdf", "docx"] as const).map((format) => <DownloadButton
+            key={`${versionKey}:${format}`} locale={locale}
+            path={`/businesses/${businessId}/release/documents/${kind}/${format}`}
+            data={{ version: shown.version, acknowledge_stale: acknowledged === versionKey }}
+            disabled={needsReview && acknowledged !== versionKey}
+            filename={`eifounder-${kind}.${format}`}>{`${locale === "pt-BR" ? "Baixar" : "Download"} ${format.toUpperCase()}`}</DownloadButton>)}
+        </div>
+      </>}
       {!!shown.missing.length && <p className="notice">
         {t("pending")} · {shown.missing.map((item) => t(item)).join(", ")}
       </p>}
@@ -150,5 +170,7 @@ export function Documents({ businessId, locale }: { businessId: string; locale: 
         })}</ul>
       </details>}
     </>}
+    <Link href={`/app/businesses/${businessId}/finance`}>{locale === "pt-BR" ? "Projeções financeiras em CSV" : "Financial forecasts in CSV"}</Link>
+    <PackageDownload businessId={businessId} locale={locale} />
   </div>;
 }

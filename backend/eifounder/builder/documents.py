@@ -13,7 +13,7 @@ from ..research.access import writable
 from ..research.models import Evidence, Investigation
 from ..security import CurrentUser
 from .contracts import DOCUMENT_BYTE_LIMIT, DocumentEdit, DocumentRequest, document_body_size
-from .finance import FinancialScenario, decimal_json, project
+from .finance import UnsupportedFinancialEngine, reproduce
 from .models import Document, DocumentRevision, ProductItem, Scenario, ScenarioRevision, Task
 from .routes import current_sections, limited, price_sources_changed
 
@@ -139,7 +139,7 @@ def compose(db: DB, business, kind: Kind, locale: str) -> Composition:
     scope = MODULES.get(kind, set())
     for section in current_sections(db, business.id):
         module, key = section["key"].split(".")
-        if module not in scope:
+        if module not in scope or section["simulated"]:
             continue
         value = section["body"] or section["source_text"]
         if value and section["state"] != "unknown":
@@ -198,6 +198,7 @@ def compose(db: DB, business, kind: Kind, locale: str) -> Composition:
                 Evidence.business_id == business.id,
                 Evidence.review == "accepted",
                 Investigation.mode != "test",
+                Investigation.simulated.is_(False),
                 Investigation.status.in_(["completed", "partial"]),
             )
             .order_by(Evidence.created_at.desc(), Evidence.id)
@@ -214,8 +215,19 @@ def compose(db: DB, business, kind: Kind, locale: str) -> Composition:
             missing.append("scenarios")
         for item in scenarios:
             revision = db.get(ScenarioRevision, (item.id, item.version))
-            plan = FinancialScenario.model_validate(revision.assumptions)
-            forecast = decimal_json(project(plan))
+            refs.append(Source(str(item.id), "scenario", item.title, item.version))
+            try:
+                plan, forecast = reproduce(revision.engine, revision.assumptions)
+            except UnsupportedFinancialEngine:
+                missing.append("engine_unavailable")
+                content.extend(
+                    [
+                        f"## {item.title}",
+                        f"{revision.engine} — "
+                        + ("Motor financeiro indisponível.", "Financial engine unavailable.")[lang],
+                    ]
+                )
+                continue
             if price_sources_changed(db, plan):
                 missing.append("review_source")
             currency = revision.currency
@@ -235,7 +247,6 @@ def compose(db: DB, business, kind: Kind, locale: str) -> Composition:
                 for label, value in values
             ]
             content.extend([f"## {item.title} · {currency} · {plan.horizon}m", "\n".join(lines)])
-            refs.append(Source(str(item.id), "scenario", item.title, item.version))
     if kind == "brand":
         content.append(
             (
@@ -272,6 +283,7 @@ def info(row: Document, revision: DocumentRevision, composition: Composition) ->
         "origin": revision.origin,
         "stale": revision.fingerprint != composition.fingerprint,
         "created_at": revision.created_at,
+        "locale": revision.locale,
     }
 
 

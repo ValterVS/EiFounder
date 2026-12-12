@@ -10,17 +10,13 @@ from ..config import settings
 from ..models import Business, User
 from ..research.models import ProposalEvidence
 from ..security import now
-from ..usage import lock_usage, reserve
+from ..usage import estimate, lock_usage, reserve
 from .context import PreparedContext, prepare
 from .contracts import TurnInput
 from .engine import PROMPT_VERSION, Completion, ProviderSelection, text_selection
-from .models import Conversation, Generation, Message, Nature, Proposal, Topic
+from .models import Conversation, Generation, Knowledge, Message, Nature, Proposal, Topic
 
 MAX_OUTPUT_BYTES = 48 * 1024
-
-
-def estimate(input_tokens: int, output_tokens: int, input_price: int, output_price: int) -> int:
-    return (input_tokens * input_price + output_tokens * output_price + 999_999) // 1_000_000
 
 
 def recover_expired(db: Session, conversation_id: UUID | None = None) -> None:
@@ -49,6 +45,7 @@ class Admission:
     selection: ProviderSelection
     prepared: PreparedContext | None
     status: str
+    pilot: bool = False
 
     def payload(self) -> dict:
         return {
@@ -60,7 +57,7 @@ class Admission:
         }
 
 
-def retry_message(db: Session, conversation_id: UUID, retry_id: UUID) -> Message:
+def retry_message(db: Session, conversation_id: UUID, retry_id: UUID, mode: str) -> Message:
     previous = db.scalar(
         select(Generation).where(
             Generation.id == retry_id, Generation.conversation_id == conversation_id
@@ -75,7 +72,11 @@ def retry_message(db: Session, conversation_id: UUID, retry_id: UUID) -> Message
         .order_by(Message.position.desc())
         .limit(1)
     )
-    if previous.status not in {"failed", "interrupted"} or latest != previous.id:
+    if (
+        previous.mode != mode
+        or previous.status not in {"failed", "interrupted"}
+        or latest != previous.id
+    ):
         raise HTTPException(409, detail="retry_conflict")
     return db.get(Message, previous.user_message_id)
 
@@ -120,7 +121,34 @@ def admit(
     ):
         raise HTTPException(409, detail="generation_busy")
 
-    source = retry_message(db, conversation.id, payload.retry_of) if payload.retry_of else None
+    pilot = selection.mode == "openai" and (
+        business.demo_only or settings.release_environment == "staging"
+    )
+    if pilot:
+        from ..release.pilot import PILOT_QUESTION, maximum_reservation, pilot_active
+
+        if not (
+            business.demo_only
+            and pilot_active()
+            and business.id == settings.founder_pilot_business_id
+            and payload.request_id == settings.founder_pilot_request_id
+            and payload.retry_of is None
+            and payload.content == PILOT_QUESTION
+            and not db.scalar(
+                select(Generation.id)
+                .where(
+                    Generation.business_id == business.id,
+                    Generation.mode == "openai",
+                )
+                .limit(1)
+            )
+        ):
+            raise HTTPException(503, detail="intelligence_disabled")
+    source = (
+        retry_message(db, conversation.id, payload.retry_of, selection.mode)
+        if payload.retry_of
+        else None
+    )
     content = source.content if source else payload.content
     if len(content) > settings.founder_message_limit:
         raise HTTPException(422, detail="message_too_long")
@@ -129,14 +157,16 @@ def admit(
         business,
         conversation.id,
         content,
-        user.locale,
+        "pt-BR" if pilot else user.locale,
         selection.model,
         settings.founder_context_limit,
         settings.founder_output_tokens,
         omit_message_id=source.id if source else None,
+        simulated=selection.mode == "test",
+        pilot=pilot,
     )
     if prepared is None:
-        raise HTTPException(422, detail="context_limit")
+        raise HTTPException(422, detail="pilot_context_unavailable" if pilot else "context_limit")
 
     paid = selection.mode == "openai"
     input_price = settings.founder_input_price_microusd_per_million if paid else 0
@@ -144,6 +174,11 @@ def admit(
     reservation = estimate(
         prepared.input_tokens_bound, settings.founder_output_tokens, input_price, output_price
     )
+    if pilot:
+        maximum = maximum_reservation()
+        if maximum is None or reservation > maximum:
+            raise HTTPException(429, detail="budget_exceeded")
+        reservation = maximum
     timestamp = now()
     reserve(db, business.id, user.id, selection.mode, reservation, timestamp)
     position = db.scalar(
@@ -192,7 +227,7 @@ def admit(
     conversation.updated_at = timestamp
     db.flush()
     result = Admission(
-        generation.id, source.id, assistant.id, selection, prepared, generation.status
+        generation.id, source.id, assistant.id, selection, prepared, generation.status, pilot
     )
     db.commit()
     return result
@@ -239,6 +274,12 @@ def persist_candidates(
             )
         )
         linked.append(set(candidate.evidence_ids))
+    if run.mode == "test" and any(p.target_id or p.decision_id for p in proposals):
+        # Simulation may propose changes to test records only.
+        for p in proposals:
+            for identifier in (p.target_id, p.decision_id):
+                if identifier and not db.get(Knowledge, identifier).simulated:
+                    return
     db.add_all(proposals)
     db.flush()
     db.add_all(

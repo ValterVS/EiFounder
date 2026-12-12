@@ -15,6 +15,7 @@ export type Proposal = KnowledgeFields & {
   target_id: string | null; target_version: number | null; result_id: string | null; evidence_ids?: string[];
 };
 export type Knowledge = KnowledgeFields & {
+  simulated?: boolean;
   id: string; version: number; origin: "user_declared" | "user_edited" | "model_proposed";
   needs_review: boolean; source_message_id: string | null; source_conversation_id: string | null;
 };

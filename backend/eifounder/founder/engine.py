@@ -52,6 +52,7 @@ JOURNEYS = {
     "Do not assume replacement of the business or software development.",
 }
 
+OPENAI_BASE_URL = "https://api.openai.com/v1"
 TOOL_NAME = "propose_workspace"
 properties = {
     "topic": {"type": "string", "enum": [entry.value for entry in Topic]},
@@ -150,6 +151,7 @@ def responses_request(model: str, context: dict, output_limit: int) -> dict:
         "max_output_tokens": output_limit,
         "stream": True,
         "store": False,
+        "service_tier": "default",
     }
 
 
@@ -174,7 +176,9 @@ class OpenAIProvider:
                         response.id,
                         reported.input_tokens if reported else None,
                         reported.output_tokens if reported else None,
-                        reported.input_tokens_details.cached_tokens if reported else None,
+                        getattr(reported.input_tokens_details, "cached_tokens", None)
+                        if reported
+                        else None,
                     )
                     refused = any(
                         part.type == "refusal"

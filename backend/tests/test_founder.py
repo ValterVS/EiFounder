@@ -179,7 +179,7 @@ def test_isolation_scoped_operations_and_voice_gate(client, register, test_provi
     assert client.get(path).status_code == 200
 
 
-def test_failure_retry_cancellation_and_lease(client, register, test_provider):
+def test_failure_retry_cancellation_and_lease(client, register, test_provider, monkeypatch):
     register(client)
     base = business(client) + "/founder"
     path = conversation(client, base)
@@ -196,6 +196,8 @@ def test_failure_retry_cancellation_and_lease(client, register, test_provider):
         "assistant",
     ]
 
+    second_path = conversation(client, base, "Concorrência")
+    monkeypatch.setattr(settings, "founder_business_concurrency", 1)
     request_id = str(uuid4())
     with ThreadPoolExecutor() as executor:
         paused = executor.submit(send, client, path, "[test:pause]", request_id=request_id)
@@ -211,6 +213,7 @@ def test_failure_retry_cancellation_and_lease(client, register, test_provider):
                 sleep(0.03)
             assert running is not None
             assert send(reconnect, path, "concurrente").status_code == 409
+            assert send(reconnect, second_path, "outro fluxo").status_code == 429
             replay = events(send(reconnect, path, "[test:pause]", request_id=request_id))
             assert replay[-1] == {"event": "replay", "status": "running"}
             assert (

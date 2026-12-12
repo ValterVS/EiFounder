@@ -54,11 +54,16 @@ def reserve(
     today = utc_day(timestamp)
     running = Generation.status == "running"
     owner = Generation.owner_id == owner_id
+    business = Generation.business_id == business_id
+    total_active, account_active, business_active = db.execute(
+        select(func.count(), func.count().filter(owner), func.count().filter(business))
+        .select_from(Generation)
+        .where(running)
+    ).one()
     if (
-        db.scalar(select(func.count()).select_from(Generation).where(running))
-        >= settings.founder_global_concurrency
-        or db.scalar(select(func.count()).select_from(Generation).where(running, owner))
-        >= settings.founder_account_concurrency
+        total_active >= settings.founder_global_concurrency
+        or account_active >= settings.founder_account_concurrency
+        or business_active >= settings.founder_business_concurrency
     ):
         raise HTTPException(429, detail="generation_busy")
     recent = select(func.count()).select_from(Generation)
@@ -68,7 +73,6 @@ def reserve(
     if count >= settings.founder_account_minute_requests:
         raise HTTPException(429, detail="generation_rate_limited")
     daily = Generation.created_at >= today
-    business = Generation.business_id == business_id
     for scope, cap in (
         (owner, settings.founder_account_daily_requests),
         (business, settings.founder_business_daily_requests),

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     founder_timeout_seconds: int = Field(default=45, ge=2, le=120)
     founder_global_concurrency: int = Field(default=4, ge=1, le=32)
     founder_account_concurrency: int = Field(default=2, ge=1, le=8)
+    founder_business_concurrency: int = Field(default=2, ge=1, le=8)
     founder_account_daily_requests: int = Field(default=60, ge=1, le=1000)
     founder_business_daily_requests: int = Field(default=40, ge=1, le=1000)
     founder_account_minute_requests: int = Field(default=8, ge=1, le=60)

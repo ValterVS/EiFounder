@@ -1,0 +1,11 @@
+{
+  "name": "EiFounder",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "EiFounder", "onAutoForward": "notify" }
+  }
+}

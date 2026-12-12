@@ -80,4 +80,26 @@ Sessões opacas têm 256 bits de entropia. O banco armazena somente seu SHA-256,
 
 O ambiente padrão é de desenvolvimento. Antes do uso comercial, configure HTTPS e cookies Secure, revise proteção contra abuso e concorrência na borda, defina retenção e eliminação de dados, configure backups e monitore falhas e eventos de segurança com dados minimizados. O cadastro inicia a sessão imediatamente, sem verificar a titularidade do e-mail. Recuperação de senha, verificação por e-mail, login social, MFA e exclusão definitiva não estão implementados. A confirmação de cadastro distingue uma criação bem-sucedida de um cadastro indisponível.
 
-Conversação e demais domínios futuros têm estados informativos. A fundação não inclui integração de IA, conectores de pesquisa, geração de documentos, exportação ou serviços comerciais. No ambiente cloud, a entrega usa uma instância local. Se o proxy da máquina exigir uma CA para builds, forneça o bundle confiável como segredo BuildKit `build_ca` nos serviços `migrate` e `web`.
+Os domínios futuros de pesquisa, planejamento financeiro, documentos e exportação mantêm estados informativos. No ambiente cloud, a entrega usa uma instância local. Se o proxy da máquina exigir uma CA para builds, forneça o bundle confiável como segredo BuildKit `build_ca` nos serviços `migrate` e `web`.
+
+## Founder Intelligence
+
+Abra **Conversação** em um negócio e crie uma conversa. O PostgreSQL guarda títulos, mensagens, estados e propostas. Cada conversa tem seu próprio histórico. O conhecimento aprovado é compartilhado apenas pelas conversas do mesmo negócio. A interface permite editar e decidir sobre propostas. Mudanças posteriores em uma decisão registram uma nova versão e sinalizam registros dependentes.
+
+Cada interação textual usa uma chamada principal à Responses API pelo SDK oficial da OpenAI. A aplicação recebe apenas texto visível e candidatos de atualização tipados. O envio usa streaming NDJSON na mesma origem. O backend aplica autorização, idempotência, tamanho de entrada, prazo da geração e limites de resposta. A recuperação de uma geração interrompida preserva a mensagem e o último trecho salvo. O histórico recente e os registros aprovados selecionados compõem um contexto com orçamento fixo. A requisição usa `store: false`; as políticas de processamento e retenção aplicáveis dependem da conta OpenAI.
+
+### Provedores e orçamento
+
+O padrão é `disabled`. Copie `.env.founder.example` para `.env.founder` para configurar a API no Compose. Para um ambiente isolado de teste, defina `FOUNDER_TEXT_PROVIDER=test` e `FOUNDER_ALLOW_TEST_PROVIDER=true`. A interface identifica esse modo como simulado. Para incluir os cenários de conversação do Playwright, configure também `PLAYWRIGHT_FOUNDER_TEST_MODE=1` no ambiente do teste.
+
+O modo real exige `FOUNDER_TEXT_PROVIDER=openai`, `FOUNDER_ALLOW_EXTERNAL_TEXT=true`, uma credencial de projeto autorizada no servidor, um modelo permitido e preços e orçamentos positivos. O modelo inicial é `gpt-5-mini`. Escolha apenas modelos disponíveis na conta com Responses streaming e função com esquema estrito. Registre o modelo e a data dos preços em `FOUNDER_PRICE_MODEL` e `FOUNDER_PRICE_DATE`. Use a tabela do contrato OpenAI da conta para preencher os valores, em microdólares por milhão de tokens. A credencial não deve ser incluída no Git.
+
+Os limites de requisições e concorrência abrangem conta e negócio, com limite global de execuções simultâneas. O backend reserva orçamento atomicamente antes do envio por negócio, conta e instância. A janela diária usa UTC. A reserva usa um limite conservador baseado no conteúdo serializado, inclui margem de enquadramento e cobra a entrada à tarifa cheia para fins de estimativa. Se o provedor devolver utilização, o registro separa tokens reportados e custo estimado. Se o consumo for desconhecido, a reserva é mantida. Essas estimativas não representam a fatura. Use também os controles do projeto OpenAI antes de liberar chamadas.
+
+### Voz
+
+O endpoint valida sessão, propriedade, conversa e arquivamento. O bloqueio no servidor impede emissão de credenciais e abertura de sessões Realtime, mesmo se `FOUNDER_ALLOW_EXTERNAL_VOICE` for solicitado. A interface informa essa indisponibilidade e não acessa o microfone. O contrato de mensagens reserva a origem `voice`, mas transcrições e controles de áudio ainda dependem de um transporte que permita duração e orçamento efetivos. A expiração da credencial de um peer WebRTC não encerra uma conexão aberta. Um encerramento remoto precisa ter reconciliação e tratamento de perda do processo ou da rede. Uma futura habilitação também deve exigir HTTPS, consentimento antes da captura e eventos verificáveis para persistir transcrições.
+
+### Prévia privada no Codespaces
+
+Quando o Codex Cloud oferecer um portal HTTP autenticado, habilite a porta web em **Edit Environment → HTTP Previews**. Defina `WEB_BIND_ADDRESS=0.0.0.0` somente na instância com portal privado. O backend e o banco permanecem internos. Como alternativa, o devcontainer deste repositório fornece Docker para execução em Codespaces. Consulte a franquia aplicável antes de criar a máquina. No terminal do Codespaces, execute `cp -n .env.example .env` e `COOKIE_SECURE=true docker compose up --build --wait`. Na aba **Ports**, confirme **Private** para a porta **3000** e use o endereço HTTPS indicado. Confira `/api/v1/health` nessa mesma origem antes de homologar cadastro, sessão e conversação. A configuração padrão mantém as chamadas externas desativadas.

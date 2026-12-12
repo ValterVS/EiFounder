@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select
 
 from ..businesses import owned_business
 from ..db import DB
-from ..founder.models import Knowledge
+from ..founder.models import Knowledge, KnowledgeVersion
 from ..models import Business
 from ..research.access import scoped, serialize, verify_ids, writable
 from ..research.models import Competitor, Evidence, Experiment, Hypothesis, Investigation, Risk
@@ -94,6 +94,9 @@ def check_references(db: DB, business_id: UUID, values: dict):
 
 def section_info(db: DB, record: Section, revision: SectionRevision) -> dict:
     knowledge = db.get(Knowledge, revision.knowledge_id) if revision.knowledge_id else None
+    source = knowledge
+    if knowledge and knowledge.version != revision.knowledge_version:
+        source = db.get(KnowledgeVersion, (knowledge.id, revision.knowledge_version))
     versions = revision.related_versions
     changed = any(
         (referenced := db.get(REFERENCES[key], getattr(revision, key))) is None
@@ -105,7 +108,7 @@ def section_info(db: DB, record: Section, revision: SectionRevision) -> dict:
         "id": record.id,
         "key": record.key,
         "version": revision.version,
-        "source_text": knowledge.content if knowledge else None,
+        "source_text": source.content if source else None,
         "reference_versions": versions,
         "source_review": changed
         or bool(

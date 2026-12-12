@@ -210,7 +210,7 @@ function SectionEntry({ sectionKey, data, locale, path, setFailure, save }: {
           {section && <button type="button" className="text-button" onClick={() => void showHistory()}>{t("history")}</button>}
         </div>
         {history && <ol className="research-rows">{history.map((entry) =>
-          <li key={entry.version}><strong>{t("version")} {entry.version}</strong><p>{entry.body}</p></li>)}</ol>}
+          <li key={entry.version}><strong>{t("version")} {entry.version}</strong><p>{entry.body || entry.source_text}</p></li>)}</ol>}
       </div>
     </details>
   </li>;

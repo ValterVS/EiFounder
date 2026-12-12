@@ -381,6 +381,31 @@ def test_document_revisions_retain_edit_and_flag_changed_source(client, register
     assert client.patch(endpoint, json={"version": 2, "body": "Concorrente"}).status_code == 409
 
 
+def test_planning_keeps_the_cited_knowledge_revision(client, register):
+    register(client)
+    root = business(client)
+    risks = root + "/research/risks"
+    plan = root + "/builder"
+    original = {"claim": "Dependência de um único fornecedor.", "category": "operational"}
+    risk = client.post(risks, json=original)
+    assert risk.status_code == 201
+    source = risk.json()
+    section = plan + "/sections/model.resources"
+    linked = {"body": "", "knowledge_id": source["knowledge_id"], "state": "confirmed"}
+    assert client.patch(section, json=linked | {"version": 0}).status_code == 200
+    changed = original | {"claim": "Dois fornecedores, com entrega irregular.", "version": 1}
+    assert client.patch(risks + "/" + source["id"], json=changed).status_code == 200
+
+    record = client.get(plan).json()["sections"][0]
+    assert record["source_review"] is True
+    assert (record["knowledge_version"], record["source_text"]) == (1, original["claim"])
+    refreshed = client.patch(section, json=linked | {"version": 1}).json()
+    assert (refreshed["knowledge_version"], refreshed["source_text"]) == (2, changed["claim"])
+    assert refreshed["source_review"] is False
+    history = client.get(section + "/history").json()
+    assert [item["source_text"] for item in history] == [changed["claim"], original["claim"]]
+
+
 def test_isolation_archiving_and_engine_context(client, register, monkeypatch):
     register(client)
     root = business(client)

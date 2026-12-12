@@ -2,7 +2,7 @@ from sqlalchemy import select
 
 from .finance import FinancialScenario, decimal_json, project
 from .models import Metric, Persona, ProductItem, Scenario, ScenarioRevision, Segment, Task
-from .routes import current_sections, limited
+from .routes import current_sections, limited, price_sources_changed
 
 
 def planning_context(db, business_id):
@@ -51,6 +51,7 @@ def planning_context(db, business_id):
                 "label": scenario.title,
                 "horizon": plan.horizon,
                 "currency": revision.currency,
+                "premises_require_review": price_sources_changed(db, plan),
                 "capital": decimal_json(frame["required_capital"]),
                 "payback_month": frame["payback_month"],
                 "payback_state": frame["payback_state"],
